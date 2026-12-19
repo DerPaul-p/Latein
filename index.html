@@ -6,11 +6,15 @@
 <title>Latein-Vokabeltrainer Abi 2027</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #f4f1ea; margin: 0; padding: 16px; color: #222; }
-  .box { max-width: 520px; margin: 0 auto; }
-  h1 { font-size: 1.3rem; text-align: center; }
+  .box { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; text-align: center; margin: 4px 0 12px; }
   select, button { font-size: 1rem; padding: 10px 14px; border-radius: 8px; border: 1px solid #aaa; background: #fff; }
   button { cursor: pointer; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button { flex: 1; padding: 10px 4px; font-weight: 600; }
+  .tabs button.aktiv { background: #1a5f3a; color: #fff; border-color: #1a5f3a; }
   .bar { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; }
+  #streak { text-align: center; font-size: 1.05rem; font-weight: 600; margin-bottom: 10px; }
   #karte { background: #fff; border-radius: 14px; box-shadow: 0 2px 8px #0002; min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; cursor: pointer; }
   #vorne { font-size: 1.8rem; font-weight: 600; }
   #hinten { font-size: 1.3rem; color: #1a5f3a; margin-top: 14px; }
@@ -20,161 +24,673 @@
   #nicht { background: #fde2e2; }
   #gewusst { background: #dff3e3; }
   #stand { text-align: center; margin-top: 14px; color: #555; font-size: 0.9rem; }
+  .kacheln { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .kachel { background: #fff; border-radius: 12px; padding: 14px; text-align: center; box-shadow: 0 1px 5px #0002; }
+  .kachel b { display: block; font-size: 1.6rem; }
+  .kachel span { color: #666; font-size: 0.85rem; }
+  .balken { height: 18px; border-radius: 9px; background: #fde2e2; overflow: hidden; margin: 6px 0 4px; }
+  .balken div { height: 100%; background: #4caf72; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; font-size: 0.9rem; }
+  th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid #eee; }
+  th { background: #e8e3d6; }
+  td.z, th.z { text-align: center; }
+  .ok { color: #1a7f3a; font-weight: 600; }
+  .schlecht { color: #c0392b; font-weight: 600; }
+  .versteckt { display: none; }
 </style>
 </head>
 <body>
 <div class="box">
   <h1>Latein-Vokabeltrainer Abi 2027</h1>
-  <div class="bar">
-    <select id="thema"></select>
-    <button id="richtung">Latein → Deutsch</button>
-    <button id="reset">Zurücksetzen</button>
+  <div id="streak"></div>
+  <div class="tabs">
+    <button id="tabLernen" class="aktiv">Lernen</button>
+    <button id="tabStats">Statistik</button>
+    <button id="tabListe">Wörter</button>
   </div>
-  <div id="karte">
-    <div id="vorne"></div>
-    <div id="hinten"></div>
-    <div id="hinweis">Tippen zum Umdrehen</div>
+
+  <div id="ansichtLernen">
+    <div class="bar">
+      <select id="thema"></select>
+      <button id="richtung">Latein → Deutsch</button>
+    </div>
+    <div id="karte">
+      <div id="vorne"></div>
+      <div id="hinten"></div>
+      <div id="hinweis">Tippen zum Umdrehen</div>
+    </div>
+    <div class="antwort">
+      <button id="nicht">Nicht gewusst</button>
+      <button id="gewusst">Gewusst</button>
+    </div>
+    <div id="stand"></div>
   </div>
-  <div class="antwort">
-    <button id="nicht">Nicht gewusst</button>
-    <button id="gewusst">Gewusst</button>
+
+  <div id="ansichtStats" class="versteckt">
+    <div class="kacheln">
+      <div class="kachel"><b id="sAbgefragt">0</b><span>Abfragen insgesamt</span></div>
+      <div class="kachel"><b id="sBearbeitet">0</b><span>verschiedene Wörter geübt</span></div>
+      <div class="kachel"><b id="sRichtig">0</b><span>richtig</span></div>
+      <div class="kachel"><b id="sFalsch">0</b><span>falsch</span></div>
+    </div>
+    <div class="kachel" style="margin-bottom:14px">
+      <span>Trefferquote</span>
+      <b id="sProzent">0 %</b>
+      <div class="balken"><div id="sBalken" style="width:0%"></div></div>
+      <span id="sKann"></span>
+    </div>
+    <div class="kachel" style="margin-bottom:14px">
+      <span>Streak</span>
+      <b id="sStreak">0 Tage</b>
+      <span id="sRekord"></span>
+    </div>
+    <button id="reset" style="width:100%">Alles zurücksetzen</button>
   </div>
-  <div id="stand"></div>
+
+  <div id="ansichtListe" class="versteckt">
+    <div class="bar">
+      <select id="listeThema"></select>
+      <select id="listeSort">
+        <option value="alpha">A bis Z</option>
+        <option value="falsch">Meiste Fehler zuerst</option>
+        <option value="neu">Noch nie abgefragt zuerst</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>Wort</th><th class="z">Abgefragt</th><th class="z">Richtig</th><th class="z">Falsch</th></tr></thead>
+      <tbody id="listeKoerper"></tbody>
+    </table>
+  </div>
 </div>
 
 <script>
 // Format: [Latein, Deutsch]
-const DATEN = {
-  "Pflichtwörter (nicht mehr angegeben)": [
-    ["conferre / se conferre", "zusammentragen, vergleichen / sich begeben"],
-    ["coniunx", "Gatte, Gattin"],
-    ["dignus mit Abl.", "würdig (einer Sache)"],
-    ["manus", "Hand; Schar"],
-    ["modo (Adv.)", "nur; eben, gerade"],
-    ["modo ..., modo ...", "bald ..., bald ..."],
-    ["eo modo", "auf diese Weise"],
-    ["non iam", "nicht mehr"],
-    ["non solum/modo ... sed (etiam)", "nicht nur ..., sondern (auch)"],
-    ["opes", "Mittel, Macht, Reichtum"],
-    ["opus est", "es ist nötig"],
-    ["quam mit Superlativ", "möglichst ..."],
-    ["rem gerere", "eine Sache führen, Krieg führen"],
-    ["res adversae", "Unglück"],
-    ["res secundae", "Glück"],
-    ["tantum (Adv.)", "nur"]
-  ],
-  "Vergil: Aeneis": [
-    ["arma, -orum n.", "Waffen"],
-    ["vir, viri m.", "Mann, Held"],
-    ["cano, canere, cecini", "besingen"],
-    ["fatum, -i n.", "Schicksal"],
-    ["fatis profugus", "vom Schicksal vertrieben"],
-    ["litus, -oris n.", "Küste, Ufer"],
-    ["iactare", "umhertreiben, schleudern"],
-    ["pius, -a, -um", "pflichtbewusst, fromm"],
-    ["pietas, -atis f.", "Pflichtbewusstsein, Frömmigkeit"],
-    ["deus, -i m.", "Gott"],
-    ["dea, -ae f.", "Göttin"],
-    ["ira, -ae f.", "Zorn"],
-    ["labor, -oris m.", "Mühe, Anstrengung"],
-    ["urbs, urbis f.", "Stadt"],
-    ["condere, condo, condidi", "gründen"],
-    ["genus, -eris n.", "Geschlecht, Abstammung"],
-    ["Latium, -i n.", "Latium"],
-    ["Troia, -ae f.", "Troja"],
-    ["imperium, -i n.", "Herrschaft, Befehl"],
-    ["fluctus, -us m.", "Woge, Flut"],
-    ["pelagus, -i n.", "Meer"],
-    ["ventus, -i m.", "Wind"],
-    ["dolor, -oris m.", "Schmerz"],
-    ["regina, -ae f.", "Königin"],
-    ["amor, -oris m.", "Liebe"],
-    ["umbra, -ae f.", "Schatten"],
-    ["sedes, -is f.", "Sitz, Wohnsitz"],
-    ["fugere, fugio, fugi", "fliehen"],
-    ["navis, -is f.", "Schiff"],
-    ["pugna, -ae f.", "Kampf"]
-  ],
-  "Plinius: epistulae": [
-    ["epistula, -ae f.", "Brief"],
-    ["amicus, -i m.", "Freund"],
-    ["otium, -i n.", "Muße, freie Zeit"],
-    ["negotium, -i n.", "Geschäft, Arbeit"],
-    ["studium, -i n.", "Eifer, Beschäftigung, Studium"],
-    ["litterae, -arum f.", "Wissenschaft, Literatur; Brief"],
-    ["villa, -ae f.", "Landgut"],
-    ["scribere, scribo, scripsi", "schreiben"],
-    ["rogare", "bitten, fragen"],
-    ["mirari", "sich wundern, bewundern"],
-    ["cupere, cupio, cupivi", "wünschen, begehren"],
-    ["fama, -ae f.", "Ruf, Gerücht"],
-    ["gloria, -ae f.", "Ruhm"],
-    ["dignitas, -atis f.", "Ansehen, Würde"],
-    ["cura, -ae f.", "Sorge, Pflege"],
-    ["timor, -oris m.", "Furcht"],
-    ["mors, mortis f.", "Tod"],
-    ["servus, -i m.", "Sklave"],
-    ["libertus, -i m.", "Freigelassener"],
-    ["Christiani, -orum m.", "die Christen"],
-    ["supplicium, -i n.", "Hinrichtung, Strafe"],
-    ["mons Vesuvius", "der Vesuv"],
-    ["cinis, -eris m.", "Asche"],
-    ["terrae motus, -us m.", "Erdbeben"],
-    ["nubes, -is f.", "Wolke"],
-    ["patronus, -i m.", "Anwalt, Schutzherr"],
-    ["orator, -oris m.", "Redner"],
-    ["iudicium, -i n.", "Urteil, Gericht"],
-    ["gaudere, gaudeo, gavisus sum", "sich freuen"],
-    ["vitium, -i n.", "Fehler, Laster"]
-  ],
-  "Sallust: coniuratio Catilinae": [
-    ["coniuratio, -onis f.", "Verschwörung"],
-    ["coniurati, -orum m.", "die Verschworenen"],
-    ["res publica, rei publicae f.", "Staat"],
-    ["res novae", "Umsturz, Revolution"],
-    ["consul, -ulis m.", "Konsul"],
-    ["senatus, -us m.", "Senat"],
-    ["nobilitas, -atis f.", "Adel"],
-    ["virtus, -utis f.", "Tüchtigkeit, Tapferkeit"],
-    ["ambitio, -onis f.", "Ehrgeiz"],
-    ["avaritia, -ae f.", "Habgier"],
-    ["luxuria, -ae f.", "Genusssucht, Verschwendung"],
-    ["mos, moris m.", "Sitte, Brauch"],
-    ["mores, -um m.", "Charakter, Sitten"],
-    ["pecunia, -ae f.", "Geld"],
-    ["divitiae, -arum f.", "Reichtum"],
-    ["potentia, -ae f.", "Macht"],
-    ["libertas, -atis f.", "Freiheit"],
-    ["dominatio, -onis f.", "Herrschaft"],
-    ["metus, -us m.", "Furcht"],
-    ["audacia, -ae f.", "Kühnheit, Frechheit"],
-    ["facinus, -oris n.", "Tat, Untat"],
-    ["scelus, -eris n.", "Verbrechen"],
-    ["egestas, -atis f.", "Armut, Not"],
-    ["insidiae, -arum f.", "Hinterhalt, Anschlag"],
-    ["oppugnare", "bestürmen, angreifen"],
-    ["patria, -ae f.", "Vaterland"],
-    ["civis, -is m.", "Bürger"],
-    ["hostis, -is m.", "Feind"],
-    ["bellum, -i n.", "Krieg"],
-    ["pax, pacis f.", "Frieden"]
-  ]
-};
+const DATEN = {};
 
+DATEN["Pflichtwörter (nicht mehr angegeben)"] = [
+  ["conferre / se conferre", "zusammentragen, vergleichen / sich begeben"],
+  ["coniunx", "Gatte, Gattin"],
+  ["dignus mit Abl.", "würdig (einer Sache)"],
+  ["manus", "Hand; Schar"],
+  ["modo (Adv.)", "nur; eben, gerade"],
+  ["modo ..., modo ...", "bald ..., bald ..."],
+  ["eo modo", "auf diese Weise"],
+  ["non iam", "nicht mehr"],
+  ["non solum/modo ... sed (etiam)", "nicht nur ..., sondern (auch)"],
+  ["opes", "Mittel, Macht, Reichtum"],
+  ["opus est", "es ist nötig"],
+  ["quam mit Superlativ", "möglichst ..."],
+  ["rem gerere", "eine Sache führen, Krieg führen"],
+  ["res adversae", "Unglück"],
+  ["res secundae", "Glück"],
+  ["tantum (Adv.)", "nur"]
+];
+
+DATEN["Vergil: Aeneis"] = [
+  ["arma, -orum n.", "Waffen"],
+  ["vir, viri m.", "Mann, Held"],
+  ["cano, canere, cecini", "besingen"],
+  ["fatum, -i n.", "Schicksal"],
+  ["fatis profugus", "vom Schicksal vertrieben"],
+  ["litus, -oris n.", "Küste, Ufer"],
+  ["iactare", "umhertreiben, schleudern"],
+  ["pius, -a, -um", "pflichtbewusst, fromm"],
+  ["pietas, -atis f.", "Pflichtbewusstsein, Frömmigkeit"],
+  ["deus, -i m.", "Gott"],
+  ["dea, -ae f.", "Göttin"],
+  ["ira, -ae f.", "Zorn"],
+  ["labor, -oris m.", "Mühe, Anstrengung"],
+  ["urbs, urbis f.", "Stadt"],
+  ["condere, condo, condidi", "gründen"],
+  ["genus, -eris n.", "Geschlecht, Abstammung"],
+  ["Latium, -i n.", "Latium"],
+  ["Troia, -ae f.", "Troja"],
+  ["imperium, -i n.", "Herrschaft, Befehl"],
+  ["fluctus, -us m.", "Woge, Flut"],
+  ["pelagus, -i n.", "Meer"],
+  ["ventus, -i m.", "Wind"],
+  ["dolor, -oris m.", "Schmerz"],
+  ["regina, -ae f.", "Königin"],
+  ["amor, -oris m.", "Liebe"],
+  ["umbra, -ae f.", "Schatten"],
+  ["sedes, -is f.", "Sitz, Wohnsitz"],
+  ["fugere, fugio, fugi", "fliehen"],
+  ["navis, -is f.", "Schiff"],
+  ["pugna, -ae f.", "Kampf"],
+  ["adversus, -a, -um", "feindlich, widrig"],
+  ["aether, -eris m.", "Himmel, Äther"],
+  ["altus, -a, -um", "hoch, tief"],
+  ["ara, -ae f.", "Altar"],
+  ["ardere, ardeo, arsi", "brennen, entbrannt sein"],
+  ["arx, arcis f.", "Burg"],
+  ["atque", "und, und auch"],
+  ["aura, -ae f.", "Luft, Hauch"],
+  ["aureus, -a, -um", "golden"],
+  ["bellare", "Krieg führen"],
+  ["caelum, -i n.", "Himmel"],
+  ["campus, -i m.", "Feld, Ebene"],
+  ["capere, capio, cepi", "fassen, nehmen, fangen"],
+  ["caput, -itis n.", "Kopf, Haupt"],
+  ["caecus, -a, -um", "blind, dunkel"],
+  ["circum", "um ... herum"],
+  ["classis, -is f.", "Flotte"],
+  ["comes, -itis m.", "Gefährte"],
+  ["conubium, -i n.", "Ehe"],
+  ["crudelis, -e", "grausam"],
+  ["cursus, -us m.", "Lauf, Fahrt"],
+  ["dare, do, dedi", "geben"],
+  ["dextra, -ae f.", "rechte Hand"],
+  ["dicere, dico, dixi", "sagen"],
+  ["dolus, -i m.", "List, Betrug"],
+  ["domus, -us f.", "Haus"],
+  ["ducere, duco, duxi", "führen, ziehen"],
+  ["errare", "umherirren, sich irren"],
+  ["ferre, fero, tuli", "tragen, bringen, ertragen"],
+  ["ferrum, -i n.", "Eisen, Schwert"],
+  ["fessus, -a, -um", "müde, ermüdet"],
+  ["flamma, -ae f.", "Flamme"],
+  ["flere, fleo, flevi", "weinen"],
+  ["flumen, -inis n.", "Fluss"],
+  ["fortuna, -ae f.", "Schicksal, Glück"],
+  ["frangere, frango, fregi", "brechen"],
+  ["frustra", "vergeblich"],
+  ["fuga, -ae f.", "Flucht"],
+  ["furor, -oris m.", "Wut, Raserei"],
+  ["gemere, gemo, gemui", "seufzen, stöhnen"],
+  ["gens, gentis f.", "Volk, Geschlecht"],
+  ["gerere, gero, gessi", "tragen, führen"],
+  ["gravis, -e", "schwer, gewichtig"],
+  ["heros, -oidis m.", "Held"],
+  ["hospes, -itis m.", "Gast, Gastfreund, Fremder"],
+  ["ignis, -is m.", "Feuer"],
+  ["ingens, -entis", "gewaltig"],
+  ["insignis, -e", "auffallend, ausgezeichnet"],
+  ["inter", "zwischen, unter"],
+  ["Iuno, -onis f.", "Juno"],
+  ["Iuppiter, Iovis m.", "Jupiter"],
+  ["iubere, iubeo, iussi", "befehlen"],
+  ["iustitia, -ae f.", "Gerechtigkeit"],
+  ["lacrima, -ae f.", "Träne"],
+  ["laetus, -a, -um", "froh"],
+  ["longus, -a, -um", "lang"],
+  ["lumen, -inis n.", "Licht, Auge"],
+  ["luna, -ae f.", "Mond"],
+  ["maestus, -a, -um", "traurig"],
+  ["magnus, -a, -um", "groß"],
+  ["mare, -is n.", "Meer"],
+  ["mater, -tris f.", "Mutter"],
+  ["medius, -a, -um", "mittlerer"],
+  ["memor, -oris", "eingedenk"],
+  ["mens, mentis f.", "Sinn, Verstand"],
+  ["mittere, mitto, misi", "schicken, werfen"],
+  ["moenia, -ium n.", "Mauern"],
+  ["monstrum, -i n.", "Wunder, Ungeheuer"],
+  ["mortalis, -e", "sterblich"],
+  ["movere, moveo, movi", "bewegen"],
+  ["mundus, -i m.", "Welt"],
+  ["nox, noctis f.", "Nacht"],
+  ["numen, -inis n.", "göttlicher Wille, Gottheit"],
+  ["nympha, -ae f.", "Nymphe"],
+  ["oculus, -i m.", "Auge"],
+  ["omnis, -e", "jeder, ganz"],
+  ["oriri, orior, ortus sum", "entstehen, sich erheben"],
+  ["ostendere, ostendo, ostendi", "zeigen"],
+  ["pater, -tris m.", "Vater"],
+  ["patria, -ae f.", "Heimat"],
+  ["pectus, -oris n.", "Brust, Herz"],
+  ["penates, -ium m.", "Hausgötter"],
+  ["petere, peto, petivi", "streben nach, aufsuchen"],
+  ["pontus, -i m.", "Meer"],
+  ["populus, -i m.", "Volk"],
+  ["portus, -us m.", "Hafen"],
+  ["poscere, posco, poposci", "fordern"],
+  ["premere, premo, pressi", "drücken, bedrängen"],
+  ["primus, -a, -um", "erster"],
+  ["profugus, -a, -um", "flüchtig"],
+  ["prodere, prodo, prodidi", "verraten, überliefern"],
+  ["puer, pueri m.", "Knabe, Kind"],
+  ["quaerere, quaero, quaesivi", "suchen, fragen"],
+  ["rapere, rapio, rapui", "rauben, reißen"],
+  ["regnum, -i n.", "Herrschaft, Königreich"],
+  ["relinquere, relinquo, reliqui", "zurücklassen"],
+  ["rex, regis m.", "König"],
+  ["ripa, -ae f.", "Ufer"],
+  ["Roma, -ae f.", "Rom"],
+  ["sanguis, -inis m.", "Blut"],
+  ["saxum, -i n.", "Fels"],
+  ["sidus, -eris n.", "Stern"],
+  ["silva, -ae f.", "Wald"],
+  ["socius, -i m.", "Gefährte, Verbündeter"],
+  ["sol, solis m.", "Sonne"],
+  ["solum, -i n.", "Boden"],
+  ["somnus, -i m.", "Schlaf"],
+  ["spes, spei f.", "Hoffnung"],
+  ["sub", "unter"],
+  ["sumere, sumo, sumpsi", "nehmen"],
+  ["tectum, -i n.", "Dach, Haus"],
+  ["telum, -i n.", "Wurfgeschoss"],
+  ["templum, -i n.", "Tempel"],
+  ["tellus, -uris f.", "Erde"],
+  ["tendere, tendo, tetendi", "spannen, streben"],
+  ["terra, -ae f.", "Land, Erde"],
+  ["tristis, -e", "traurig"],
+  ["tumultus, -us m.", "Lärm, Aufruhr"],
+  ["unda, -ae f.", "Welle"],
+  ["vates, -is m.", "Seher, Dichter"],
+  ["venire, venio, veni", "kommen"],
+  ["Venus, -eris f.", "Venus"],
+  ["videre, video, vidi", "sehen"],
+  ["vincere, vinco, vici", "siegen"],
+  ["vis, vim f.", "Gewalt, Kraft"],
+  ["vita, -ae f.", "Leben"],
+  ["vocare", "rufen"],
+  ["vox, vocis f.", "Stimme"],
+  ["vulnus, -eris n.", "Wunde"]
+];
+DATEN["Plinius: epistulae"] = [
+  ["epistula, -ae f.", "Brief"],
+  ["amicus, -i m.", "Freund"],
+  ["otium, -i n.", "Muße, freie Zeit"],
+  ["negotium, -i n.", "Geschäft, Arbeit"],
+  ["studium, -i n.", "Eifer, Beschäftigung, Studium"],
+  ["litterae, -arum f.", "Wissenschaft, Literatur; Brief"],
+  ["villa, -ae f.", "Landgut"],
+  ["scribere, scribo, scripsi", "schreiben"],
+  ["rogare", "bitten, fragen"],
+  ["mirari", "sich wundern, bewundern"],
+  ["cupere, cupio, cupivi", "wünschen, begehren"],
+  ["fama, -ae f.", "Ruf, Gerücht"],
+  ["gloria, -ae f.", "Ruhm"],
+  ["dignitas, -atis f.", "Ansehen, Würde"],
+  ["cura, -ae f.", "Sorge, Pflege"],
+  ["timor, -oris m.", "Furcht"],
+  ["mors, mortis f.", "Tod"],
+  ["servus, -i m.", "Sklave"],
+  ["libertus, -i m.", "Freigelassener"],
+  ["Christiani, -orum m.", "die Christen"],
+  ["supplicium, -i n.", "Hinrichtung, Strafe"],
+  ["mons Vesuvius", "der Vesuv"],
+  ["cinis, -eris m.", "Asche"],
+  ["terrae motus, -us m.", "Erdbeben"],
+  ["nubes, -is f.", "Wolke"],
+  ["patronus, -i m.", "Anwalt, Schutzherr"],
+  ["orator, -oris m.", "Redner"],
+  ["iudicium, -i n.", "Urteil, Gericht"],
+  ["gaudere, gaudeo, gavisus sum", "sich freuen"],
+  ["vitium, -i n.", "Fehler, Laster"],
+  ["accipere, accipio, accepi", "annehmen, erhalten, erfahren"],
+  ["actio, -onis f.", "Handlung, Prozess, Rede"],
+  ["admirari", "bewundern"],
+  ["adulescens, -entis m.", "junger Mann"],
+  ["aetas, -atis f.", "Lebensalter, Zeit"],
+  ["agere, ago, egi", "handeln, verhandeln, treiben"],
+  ["ager, agri m.", "Acker, Feld"],
+  ["amare", "lieben"],
+  ["animus, -i m.", "Geist, Sinn, Mut"],
+  ["annus, -i m.", "Jahr"],
+  ["auctoritas, -atis f.", "Ansehen, Einfluss"],
+  ["audire, audio, audivi", "hören"],
+  ["beneficium, -i n.", "Wohltat"],
+  ["bonus, -a, -um", "gut"],
+  ["causa, -ae f.", "Grund, Prozess, Sache"],
+  ["certus, -a, -um", "sicher, bestimmt"],
+  ["clarus, -a, -um", "berühmt, klar"],
+  ["cogitare", "denken, überlegen"],
+  ["cognoscere, cognosco, cognovi", "erkennen, kennenlernen"],
+  ["consilium, -i n.", "Rat, Plan, Beschluss"],
+  ["constantia, -ae f.", "Standhaftigkeit"],
+  ["contendere, contendo, contendi", "eilen, kämpfen, behaupten"],
+  ["credere, credo, credidi", "glauben, anvertrauen"],
+  ["crimen, -inis n.", "Vorwurf, Verbrechen"],
+  ["cum", "mit; als, weil, obwohl"],
+  ["cupiditas, -atis f.", "Begierde"],
+  ["dies, diei m.", "Tag"],
+  ["difficilis, -e", "schwierig"],
+  ["diligentia, -ae f.", "Sorgfalt"],
+  ["discere, disco, didici", "lernen"],
+  ["docere, doceo, docui", "lehren"],
+  ["dubitare", "zweifeln, zögern"],
+  ["dum", "während, solange, bis"],
+  ["eloquentia, -ae f.", "Beredsamkeit"],
+  ["emere, emo, emi", "kaufen"],
+  ["esse, sum, fui", "sein"],
+  ["exemplum, -i n.", "Beispiel, Vorbild"],
+  ["existimare", "meinen, einschätzen"],
+  ["facere, facio, feci", "machen, tun"],
+  ["familia, -ae f.", "Hausgemeinschaft, Familie"],
+  ["felix, -icis", "glücklich"],
+  ["fides, -ei f.", "Treue, Vertrauen"],
+  ["filia, -ae f.", "Tochter"],
+  ["filius, -i m.", "Sohn"],
+  ["finis, -is m.", "Ende, Grenze, Ziel"],
+  ["fortis, -e", "tapfer"],
+  ["frater, -tris m.", "Bruder"],
+  ["fructus, -us m.", "Frucht, Ertrag"],
+  ["genus, -eris n.", "Art, Herkunft"],
+  ["gratia, -ae f.", "Dank, Gunst, Beliebtheit"],
+  ["gratus, -a, -um", "angenehm, dankbar"],
+  ["habere, habeo, habui", "haben, halten"],
+  ["heres, -edis m./f.", "Erbe, Erbin"],
+  ["hodie", "heute"],
+  ["homo, -inis m.", "Mensch"],
+  ["honestus, -a, -um", "ehrenhaft, angesehen"],
+  ["honor, -oris m.", "Ehre, Amt"],
+  ["hortus, -i m.", "Garten"],
+  ["humanitas, -atis f.", "Menschlichkeit, Bildung"],
+  ["ignoscere, ignosco, ignovi", "verzeihen"],
+  ["imperator, -oris m.", "Feldherr, Kaiser"],
+  ["ingenium, -i n.", "Begabung, Talent"],
+  ["inire, ineo, ii", "hineingehen, beginnen"],
+  ["iniuria, -ae f.", "Unrecht"],
+  ["intellegere, intellego, intellexi", "verstehen"],
+  ["invenire, invenio, inveni", "finden, erfinden"],
+  ["iter, itineris n.", "Weg, Reise"],
+  ["iucundus, -a, -um", "angenehm"],
+  ["iudex, -icis m.", "Richter"],
+  ["ius, iuris n.", "Recht"],
+  ["labor, -oris m.", "Arbeit"],
+  ["laudare", "loben"],
+  ["laus, laudis f.", "Lob, Ruhm"],
+  ["lectio, -onis f.", "Lektüre, Lesen"],
+  ["legere, lego, legi", "lesen, sammeln"],
+  ["lex, legis f.", "Gesetz"],
+  ["liber, libri m.", "Buch"],
+  ["liber, -era, -erum", "frei"],
+  ["liberi, -orum m.", "Kinder"],
+  ["locus, -i m.", "Ort, Stelle"],
+  ["magister, -tri m.", "Lehrer"],
+  ["malus, -a, -um", "schlecht, böse"],
+  ["manere, maneo, mansi", "bleiben, erwarten"],
+  ["memoria, -ae f.", "Gedächtnis, Erinnerung"],
+  ["merere, mereo, merui", "verdienen"],
+  ["miser, -era, -erum", "elend, arm"],
+  ["modestia, -ae f.", "Maßhaltung"],
+  ["moderatio, -onis f.", "Mäßigung"],
+  ["nam", "denn"],
+  ["natura, -ae f.", "Natur, Wesen"],
+  ["necesse est", "es ist notwendig"],
+  ["nescire, nescio, nescivi", "nicht wissen"],
+  ["nobilis, -e", "adlig, berühmt"],
+  ["nomen, -inis n.", "Name"],
+  ["nuntius, -i m.", "Bote, Nachricht"],
+  ["officium, -i n.", "Pflicht, Dienst"],
+  ["opinio, -onis f.", "Meinung, Ruf"],
+  ["oratio, -onis f.", "Rede"],
+  ["ornare", "schmücken, ehren"],
+  ["parare", "vorbereiten, erwerben"],
+  ["parens, -entis m./f.", "Elternteil"],
+  ["pars, partis f.", "Teil, Seite"],
+  ["pati, patior, passus sum", "leiden, zulassen"],
+  ["periculum, -i n.", "Gefahr"],
+  ["persuadere, persuadeo, persuasi", "überreden, überzeugen"],
+  ["plenus, -a, -um", "voll"],
+  ["poena, -ae f.", "Strafe"],
+  ["ponere, pono, posui", "setzen, stellen, legen"],
+  ["praemium, -i n.", "Belohnung"],
+  ["princeps, -ipis m.", "Kaiser, Führer"],
+  ["prope", "nahe, beinahe"],
+  ["prudentia, -ae f.", "Klugheit"],
+  ["publicus, -a, -um", "öffentlich"],
+  ["puella, -ae f.", "Mädchen"],
+  ["quaestio, -onis f.", "Frage, Untersuchung"],
+  ["quidem", "zwar, freilich"],
+  ["quies, -etis f.", "Ruhe"],
+  ["ratio, -onis f.", "Vernunft, Berechnung, Art"],
+  ["recitare", "vortragen"],
+  ["reddere, reddo, reddidi", "zurückgeben, machen"],
+  ["referre, refero, rettuli", "berichten, zurückbringen"],
+  ["respondere, respondeo, respondi", "antworten"],
+  ["rursus", "wieder"],
+  ["salus, -utis f.", "Heil, Gesundheit, Rettung"],
+  ["sapientia, -ae f.", "Weisheit"],
+  ["scientia, -ae f.", "Wissen"],
+  ["senex, senis m.", "Greis"],
+  ["sententia, -ae f.", "Meinung, Satz, Urteil"],
+  ["sentire, sentio, sensi", "fühlen, meinen"],
+  ["sermo, -onis m.", "Gespräch, Rede"],
+  ["severus, -a, -um", "streng, ernst"],
+  ["similis, -e", "ähnlich"],
+  ["simul", "zugleich"],
+  ["sine", "ohne"],
+  ["soror, -oris f.", "Schwester"],
+  ["summus, -a, -um", "höchster"],
+  ["tacere, taceo, tacui", "schweigen"],
+  ["tempus, -oris n.", "Zeit"],
+  ["tenere, teneo, tenui", "halten"],
+  ["testis, -is m.", "Zeuge"],
+  ["tutus, -a, -um", "sicher"],
+  ["uxor, -oris f.", "Ehefrau"],
+  ["vacare", "frei sein, Zeit haben"],
+  ["valetudo, -inis f.", "Gesundheit"],
+  ["verus, -a, -um", "wahr"],
+  ["vetus, -eris", "alt"],
+  ["vir, viri m.", "Mann"],
+  ["vivere, vivo, vixi", "leben"],
+  ["voluntas, -atis f.", "Wille"],
+  ["voluptas, -atis f.", "Vergnügen, Lust"]
+];
+DATEN["Sallust: coniuratio Catilinae"] = [
+  ["coniuratio, -onis f.", "Verschwörung"],
+  ["coniurati, -orum m.", "die Verschworenen"],
+  ["res publica, rei publicae f.", "Staat"],
+  ["res novae", "Umsturz, Revolution"],
+  ["consul, -ulis m.", "Konsul"],
+  ["senatus, -us m.", "Senat"],
+  ["nobilitas, -atis f.", "Adel"],
+  ["virtus, -utis f.", "Tüchtigkeit, Tapferkeit"],
+  ["ambitio, -onis f.", "Ehrgeiz"],
+  ["avaritia, -ae f.", "Habgier"],
+  ["luxuria, -ae f.", "Genusssucht, Verschwendung"],
+  ["mos, moris m.", "Sitte, Brauch"],
+  ["mores, -um m.", "Charakter, Sitten"],
+  ["pecunia, -ae f.", "Geld"],
+  ["divitiae, -arum f.", "Reichtum"],
+  ["potentia, -ae f.", "Macht"],
+  ["libertas, -atis f.", "Freiheit"],
+  ["dominatio, -onis f.", "Herrschaft"],
+  ["metus, -us m.", "Furcht"],
+  ["audacia, -ae f.", "Kühnheit, Frechheit"],
+  ["facinus, -oris n.", "Tat, Untat"],
+  ["scelus, -eris n.", "Verbrechen"],
+  ["egestas, -atis f.", "Armut, Not"],
+  ["insidiae, -arum f.", "Hinterhalt, Anschlag"],
+  ["oppugnare", "bestürmen, angreifen"],
+  ["patria, -ae f.", "Vaterland"],
+  ["civis, -is m.", "Bürger"],
+  ["hostis, -is m.", "Feind"],
+  ["bellum, -i n.", "Krieg"],
+  ["pax, pacis f.", "Frieden"],
+  ["adulescentia, -ae f.", "Jugend"],
+  ["aetas, -atis f.", "Lebensalter"],
+  ["ager publicus", "Staatsland"],
+  ["alienus, -a, -um", "fremd"],
+  ["animus, -i m.", "Geist, Mut, Gesinnung"],
+  ["arma, -orum n.", "Waffen"],
+  ["auctoritas, -atis f.", "Ansehen"],
+  ["audere, audeo, ausus sum", "wagen"],
+  ["bonus, -a, -um", "gut"],
+  ["bonae artes", "gute Eigenschaften"],
+  ["capere, capio, cepi", "nehmen, fassen"],
+  ["castra, -orum n.", "Lager"],
+  ["causa, -ae f.", "Grund, Sache"],
+  ["celeritas, -atis f.", "Schnelligkeit"],
+  ["cogere, cogo, coegi", "zwingen, versammeln"],
+  ["concordia, -ae f.", "Eintracht"],
+  ["conscientia, -ae f.", "Bewusstsein, Gewissen"],
+  ["consilium, -i n.", "Plan, Rat"],
+  ["contra", "gegen"],
+  ["copiae, -arum f.", "Truppen, Vorräte"],
+  ["corpus, -oris n.", "Körper"],
+  ["corrumpere, corrumpo, corrupi", "verderben, bestechen"],
+  ["crudelis, -e", "grausam"],
+  ["cupido, -inis f.", "Begierde"],
+  ["cupidus, -a, -um", "begierig"],
+  ["decus, -oris n.", "Zierde, Ehre"],
+  ["deditio, -onis f.", "Übergabe"],
+  ["defendere, defendo, defendi", "verteidigen"],
+  ["delere, deleo, delevi", "zerstören"],
+  ["deterrere, deterreo, deterrui", "abschrecken"],
+  ["dictator, -oris m.", "Diktator"],
+  ["dolus, -i m.", "List"],
+  ["ducere, duco, duxi", "führen"],
+  ["eques, -itis m.", "Ritter, Reiter"],
+  ["exercitus, -us m.", "Heer"],
+  ["exitium, -i n.", "Untergang"],
+  ["factio, -onis f.", "Partei, Clique"],
+  ["fides, -ei f.", "Treue, Glaube"],
+  ["flagitium, -i n.", "Schandtat"],
+  ["fortuna, -ae f.", "Schicksal, Glück"],
+  ["gloria, -ae f.", "Ruhm"],
+  ["habere, habeo, habui", "haben"],
+  ["honos, -oris m.", "Ehre, Amt"],
+  ["ignavia, -ae f.", "Trägheit, Feigheit"],
+  ["imperium, -i n.", "Herrschaft, Befehl"],
+  ["improbus, -a, -um", "schlecht, gewissenlos"],
+  ["incendium, -i n.", "Brand"],
+  ["ingenium, -i n.", "Begabung, Charakter"],
+  ["iniuria, -ae f.", "Unrecht"],
+  ["invidia, -ae f.", "Neid, Hass"],
+  ["ira, -ae f.", "Zorn"],
+  ["iudicium, -i n.", "Urteil"],
+  ["iuventus, -utis f.", "Jugend"],
+  ["lex, legis f.", "Gesetz"],
+  ["libido, -inis f.", "Lust, Begierde"],
+  ["licet", "es ist erlaubt"],
+  ["magistratus, -us m.", "Beamter, Amt"],
+  ["magnitudo, -inis f.", "Größe"],
+  ["maiores, -um m.", "Vorfahren"],
+  ["malus, -a, -um", "schlecht"],
+  ["manus, -us f.", "Hand, Schar"],
+  ["memoria, -ae f.", "Erinnerung"],
+  ["miles, -itis m.", "Soldat"],
+  ["miser, -era, -erum", "elend"],
+  ["modus, -i m.", "Art, Maß"],
+  ["mortalis, -e", "sterblich"],
+  ["mutare", "ändern, tauschen"],
+  ["natura, -ae f.", "Natur"],
+  ["necare", "töten"],
+  ["nox, noctis f.", "Nacht"],
+  ["nuntiare", "melden"],
+  ["obsidere, obsideo, obsedi", "belagern"],
+  ["occupare", "besetzen"],
+  ["odium, -i n.", "Hass"],
+  ["oppidum, -i n.", "Stadt"],
+  ["opprimere, opprimo, oppressi", "unterdrücken"],
+  ["optimus, -a, -um", "bester"],
+  ["otium, -i n.", "Ruhe, Muse"],
+  ["parare", "vorbereiten"],
+  ["parricidium, -i n.", "Hochverrat"],
+  ["pars, partis f.", "Teil, Partei"],
+  ["patres, -um m.", "Senatoren"],
+  ["pauci, -ae, -a", "wenige"],
+  ["pellere, pello, pepuli", "vertreiben"],
+  ["periculum, -i n.", "Gefahr"],
+  ["plebs, plebis f.", "Volk, Plebs"],
+  ["poena, -ae f.", "Strafe"],
+  ["ponere, pono, posui", "setzen, legen"],
+  ["populus, -i m.", "Volk"],
+  ["praeda, -ae f.", "Beute"],
+  ["praemium, -i n.", "Belohnung"],
+  ["praesidium, -i n.", "Schutz, Besatzung"],
+  ["pretium, -i n.", "Preis, Wert"],
+  ["princeps, -ipis m.", "Führer, Erster"],
+  ["probus, -a, -um", "anständig"],
+  ["proelium, -i n.", "Schlacht"],
+  ["pulcher, -chra, -chrum", "schön"],
+  ["quaestor, -oris m.", "Quaestor"],
+  ["regnum, -i n.", "Königsherrschaft"],
+  ["rex, regis m.", "König"],
+  ["rogare", "bitten, fragen"],
+  ["rumor, -oris m.", "Gerücht"],
+  ["salus, -utis f.", "Rettung, Heil"],
+  ["sapientia, -ae f.", "Weisheit"],
+  ["scelestus, -a, -um", "verbrecherisch"],
+  ["servitium, -i n.", "Sklaverei"],
+  ["signum, -i n.", "Zeichen, Feldzeichen"],
+  ["socii, -orum m.", "Verbündete"],
+  ["spes, spei f.", "Hoffnung"],
+  ["studium, -i n.", "Eifer, Neigung"],
+  ["supplicium, -i n.", "Strafe, Hinrichtung"],
+  ["tabula, -ae f.", "Tafel, Urkunde"],
+  ["tempus, -oris n.", "Zeit"],
+  ["timere, timeo, timui", "fürchten"],
+  ["tribunus, -i m.", "Tribun"],
+  ["urbs, urbis f.", "Stadt, Rom"],
+  ["vastus, -a, -um", "verwüstet, gewaltig"],
+  ["vetus, -eris", "alt"],
+  ["via, -ae f.", "Weg"],
+  ["vincere, vinco, vici", "siegen"],
+  ["vis, vim f.", "Gewalt"],
+  ["vita, -ae f.", "Leben"],
+  ["vitium, -i n.", "Laster, Fehler"],
+  ["vox, vocis f.", "Stimme"],
+  ["vulgus, -i n.", "Menge, Volk"]
+];
+  
+const ALLE = "Alle Themen";
 let thema = Object.keys(DATEN)[0];
 let richtungLD = true;
 let aktuell = null;
 let umgedreht = false;
-let stand = JSON.parse(localStorage.getItem("lateinStand") || "{}");
 
-const sel = document.getElementById("thema");
-Object.keys(DATEN).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; sel.appendChild(o); });
+// Lernstand: pro Wort { r: richtig, f: falsch, s: Serie }
+let lern = JSON.parse(localStorage.getItem("lateinLern") || "{}");
+let streak = JSON.parse(localStorage.getItem("lateinStreak") || '{"tage":[],"rekord":0}');
 
-function id(paar) { return paar[0]; }
-function gewicht(paar) { const s = stand[id(paar)] || 0; return Math.max(1, 4 - s); }
+function speichern() {
+  localStorage.setItem("lateinLern", JSON.stringify(lern));
+  localStorage.setItem("lateinStreak", JSON.stringify(streak));
+}
+function eintrag(p) {
+  const k = p[0];
+  if (!lern[k]) lern[k] = { r: 0, f: 0, s: 0 };
+  return lern[k];
+}
+function gewicht(p) {
+  const e = lern[p[0]];
+  if (!e) return 4;
+  return Math.max(1, 4 - e.s);
+}
 
+// ---- Streak ----
+function heute() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function tagMinus(datum, n) {
+  const [y, m, t] = datum.split("-").map(Number);
+  const d = new Date(y, m - 1, t - n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function streakLaenge() {
+  const tage = new Set(streak.tage);
+  let start = heute();
+  if (!tage.has(start)) start = tagMinus(start, 1);
+  let n = 0;
+  while (tage.has(tagMinus(start, n))) n++;
+  return n;
+}
+function tagVermerken() {
+  const h = heute();
+  if (!streak.tage.includes(h)) streak.tage.push(h);
+  const n = streakLaenge();
+  if (n > streak.rekord) streak.rekord = n;
+}
+function streakAnzeigen() {
+  const n = streakLaenge();
+  const geuebt = streak.tage.includes(heute());
+  let text = n === 0 ? "Noch keine Streak. Übe heute ein paar Wörter!" : "🔥 " + n + (n === 1 ? " Tag" : " Tage") + " in Folge";
+  if (n > 0 && !geuebt) text += " (übe heute, damit sie bleibt)";
+  document.getElementById("streak").textContent = text;
+}
+
+// ---- Lernen ----
+function wortliste() {
+  if (thema === ALLE) return Object.values(DATEN).flat();
+  return DATEN[thema];
+}
 function naechste() {
-  const liste = DATEN[thema];
+  const liste = wortliste();
   const gesamt = liste.reduce((a, p) => a + gewicht(p), 0);
   let r = Math.random() * gesamt;
   aktuell = null;
@@ -183,25 +699,104 @@ function naechste() {
   umgedreht = false;
   zeige();
 }
-
 function zeige() {
   document.getElementById("vorne").textContent = richtungLD ? aktuell[0] : aktuell[1];
   document.getElementById("hinten").textContent = umgedreht ? (richtungLD ? aktuell[1] : aktuell[0]) : "";
   document.getElementById("hinweis").style.display = umgedreht ? "none" : "block";
-  const liste = DATEN[thema];
-  const sicher = liste.filter(p => (stand[id(p)] || 0) >= 3).length;
+  const liste = wortliste();
+  const sicher = liste.filter(p => lern[p[0]] && lern[p[0]].s >= 3).length;
   document.getElementById("stand").textContent = sicher + " von " + liste.length + " sicher gelernt";
 }
+function antwort(richtig) {
+  const e = eintrag(aktuell);
+  if (richtig) { e.r++; e.s = Math.min(3, e.s + 1); } else { e.f++; e.s = 0; }
+  tagVermerken();
+  speichern();
+  streakAnzeigen();
+  naechste();
+}
 
+// ---- Statistik ----
+function statistikZeigen() {
+  let r = 0, f = 0, geuebt = 0, sicher = 0;
+  const alle = Object.values(DATEN).flat();
+  alle.forEach(p => {
+    const e = lern[p[0]];
+    if (e && (e.r + e.f) > 0) geuebt++;
+    if (e && e.s >= 3) sicher++;
+  });
+  Object.values(lern).forEach(e => { r += e.r; f += e.f; });
+  const gesamt = r + f;
+  const prozent = gesamt === 0 ? 0 : Math.round(r * 100 / gesamt);
+  document.getElementById("sAbgefragt").textContent = gesamt;
+  document.getElementById("sBearbeitet").textContent = geuebt + " von " + alle.length;
+  document.getElementById("sRichtig").textContent = r;
+  document.getElementById("sFalsch").textContent = f;
+  document.getElementById("sProzent").textContent = prozent + " %";
+  document.getElementById("sBalken").style.width = prozent + "%";
+  document.getElementById("sKann").textContent = sicher + " Wörter sitzen sicher, " + (alle.length - sicher) + " noch nicht";
+  document.getElementById("sStreak").textContent = streakLaenge() + " Tage";
+  document.getElementById("sRekord").textContent = "Rekord: " + streak.rekord + " Tage";
+}
+
+// ---- Wörterübersicht ----
+function listeZeigen() {
+  const t = document.getElementById("listeThema").value;
+  const sort = document.getElementById("listeSort").value;
+  let liste = (t === ALLE ? Object.values(DATEN).flat() : DATEN[t]).slice();
+  const zahl = p => { const e = lern[p[0]]; return e ? e.r + e.f : 0; };
+  const fehl = p => { const e = lern[p[0]]; return e ? e.f : 0; };
+  if (sort === "alpha") liste.sort((a, b) => a[0].localeCompare(b[0], "la"));
+  if (sort === "falsch") liste.sort((a, b) => fehl(b) - fehl(a) || a[0].localeCompare(b[0], "la"));
+  if (sort === "neu") liste.sort((a, b) => zahl(a) - zahl(b) || a[0].localeCompare(b[0], "la"));
+  const koerper = document.getElementById("listeKoerper");
+  koerper.innerHTML = "";
+  liste.forEach(p => {
+    const e = lern[p[0]] || { r: 0, f: 0 };
+    const tr = document.createElement("tr");
+    const c1 = document.createElement("td");
+    c1.textContent = p[0];
+    c1.title = p[1];
+    const c2 = document.createElement("td"); c2.className = "z"; c2.textContent = e.r + e.f;
+    const c3 = document.createElement("td"); c3.className = "z ok"; c3.textContent = e.r;
+    const c4 = document.createElement("td"); c4.className = "z" + (e.f > 0 ? " schlecht" : ""); c4.textContent = e.f;
+    tr.append(c1, c2, c3, c4);
+    koerper.appendChild(tr);
+  });
+}
+
+// ---- Ansichten ----
+function ansicht(name) {
+  ["Lernen", "Stats", "Liste"].forEach(n => {
+    document.getElementById("ansicht" + n).classList.toggle("versteckt", n !== name);
+    document.getElementById("tab" + n).classList.toggle("aktiv", n === name);
+  });
+  if (name === "Stats") statistikZeigen();
+  if (name === "Liste") listeZeigen();
+}
+
+// ---- Aufbau ----
+function optionen(select, mitAlle) {
+  const namen = (mitAlle ? [ALLE] : []).concat(Object.keys(DATEN));
+  namen.forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; select.appendChild(o); });
+}
+optionen(document.getElementById("thema"), true);
+optionen(document.getElementById("listeThema"), true);
+thema = ALLE;
+
+document.getElementById("thema").onchange = e => { thema = e.target.value; naechste(); };
+document.getElementById("listeThema").onchange = listeZeigen;
+document.getElementById("listeSort").onchange = listeZeigen;
 document.getElementById("karte").onclick = () => { umgedreht = !umgedreht; zeige(); };
-document.getElementById("gewusst").onclick = () => { stand[id(aktuell)] = Math.min(3, (stand[id(aktuell)] || 0) + 1); speichern(); naechste(); };
-document.getElementById("nicht").onclick = () => { stand[id(aktuell)] = 0; speichern(); naechste(); };
-document.getElementById("richtung").onclick = (e) => { richtungLD = !richtungLD; e.target.textContent = richtungLD ? "Latein → Deutsch" : "Deutsch → Latein"; naechste(); };
-document.getElementById("reset").onclick = () => { if (confirm("Lernstand wirklich löschen?")) { stand = {}; speichern(); naechste(); } };
-sel.onchange = () => { thema = sel.value; naechste(); };
+document.getElementById("gewusst").onclick = () => antwort(true);
+document.getElementById("nicht").onclick = () => antwort(false);
+document.getElementById("richtung").onclick = e => { richtungLD = !richtungLD; e.target.textContent = richtungLD ? "Latein → Deutsch" : "Deutsch → Latein"; naechste(); };
+document.getElementById("reset").onclick = () => { if (confirm("Wirklich alles zurücksetzen, auch die Streak?")) { lern = {}; streak = { tage: [], rekord: 0 }; speichern(); streakAnzeigen(); statistikZeigen(); naechste(); } };
+document.getElementById("tabLernen").onclick = () => ansicht("Lernen");
+document.getElementById("tabStats").onclick = () => ansicht("Stats");
+document.getElementById("tabListe").onclick = () => ansicht("Liste");
 
-function speichern() { localStorage.setItem("lateinStand", JSON.stringify(stand)); }
-
+streakAnzeigen();
 naechste();
 </script>
 </body>
