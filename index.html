@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latein-Vokabeltrainer Abi 2027</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f1ea; margin: 0; padding: 16px; color: #222; }
+  .box { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; text-align: center; }
+  select, button { font-size: 1rem; padding: 10px 14px; border-radius: 8px; border: 1px solid #aaa; background: #fff; }
+  button { cursor: pointer; }
+  .bar { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; }
+  #karte { background: #fff; border-radius: 14px; box-shadow: 0 2px 8px #0002; min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; cursor: pointer; }
+  #vorne { font-size: 1.8rem; font-weight: 600; }
+  #hinten { font-size: 1.3rem; color: #1a5f3a; margin-top: 14px; }
+  #hinweis { color: #888; font-size: 0.85rem; margin-top: 10px; }
+  .antwort { display: flex; gap: 10px; margin-top: 14px; }
+  .antwort button { flex: 1; padding: 14px; font-weight: 600; }
+  #nicht { background: #fde2e2; }
+  #gewusst { background: #dff3e3; }
+  #stand { text-align: center; margin-top: 14px; color: #555; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Latein-Vokabeltrainer Abi 2027</h1>
+  <div class="bar">
+    <select id="thema"></select>
+    <button id="richtung">Latein → Deutsch</button>
+    <button id="reset">Zurücksetzen</button>
+  </div>
+  <div id="karte">
+    <div id="vorne"></div>
+    <div id="hinten"></div>
+    <div id="hinweis">Tippen zum Umdrehen</div>
+  </div>
+  <div class="antwort">
+    <button id="nicht">Nicht gewusst</button>
+    <button id="gewusst">Gewusst</button>
+  </div>
+  <div id="stand"></div>
+</div>
+
+<script>
+// Format: [Latein, Deutsch]
+const DATEN = {
+  "Pflichtwörter (nicht mehr angegeben)": [
+    ["conferre / se conferre", "zusammentragen, vergleichen / sich begeben"],
+    ["coniunx", "Gatte, Gattin"],
+    ["dignus mit Abl.", "würdig (einer Sache)"],
+    ["manus", "Hand; Schar"],
+    ["modo (Adv.)", "nur; eben, gerade"],
+    ["modo ..., modo ...", "bald ..., bald ..."],
+    ["eo modo", "auf diese Weise"],
+    ["non iam", "nicht mehr"],
+    ["non solum/modo ... sed (etiam)", "nicht nur ..., sondern (auch)"],
+    ["opes", "Mittel, Macht, Reichtum"],
+    ["opus est", "es ist nötig"],
+    ["quam mit Superlativ", "möglichst ..."],
+    ["rem gerere", "eine Sache führen, Krieg führen"],
+    ["res adversae", "Unglück"],
+    ["res secundae", "Glück"],
+    ["tantum (Adv.)", "nur"]
+  ],
+  "Vergil: Aeneis": [
+    ["arma, -orum n.", "Waffen"],
+    ["vir, viri m.", "Mann, Held"],
+    ["cano, canere, cecini", "besingen"],
+    ["fatum, -i n.", "Schicksal"],
+    ["fatis profugus", "vom Schicksal vertrieben"],
+    ["litus, -oris n.", "Küste, Ufer"],
+    ["iactare", "umhertreiben, schleudern"],
+    ["pius, -a, -um", "pflichtbewusst, fromm"],
+    ["pietas, -atis f.", "Pflichtbewusstsein, Frömmigkeit"],
+    ["deus, -i m.", "Gott"],
+    ["dea, -ae f.", "Göttin"],
+    ["ira, -ae f.", "Zorn"],
+    ["labor, -oris m.", "Mühe, Anstrengung"],
+    ["urbs, urbis f.", "Stadt"],
+    ["condere, condo, condidi", "gründen"],
+    ["genus, -eris n.", "Geschlecht, Abstammung"],
+    ["Latium, -i n.", "Latium"],
+    ["Troia, -ae f.", "Troja"],
+    ["imperium, -i n.", "Herrschaft, Befehl"],
+    ["fluctus, -us m.", "Woge, Flut"],
+    ["pelagus, -i n.", "Meer"],
+    ["ventus, -i m.", "Wind"],
+    ["dolor, -oris m.", "Schmerz"],
+    ["regina, -ae f.", "Königin"],
+    ["amor, -oris m.", "Liebe"],
+    ["umbra, -ae f.", "Schatten"],
+    ["sedes, -is f.", "Sitz, Wohnsitz"],
+    ["fugere, fugio, fugi", "fliehen"],
+    ["navis, -is f.", "Schiff"],
+    ["pugna, -ae f.", "Kampf"]
+  ],
+  "Plinius: epistulae": [
+    ["epistula, -ae f.", "Brief"],
+    ["amicus, -i m.", "Freund"],
+    ["otium, -i n.", "Muße, freie Zeit"],
+    ["negotium, -i n.", "Geschäft, Arbeit"],
+    ["studium, -i n.", "Eifer, Beschäftigung, Studium"],
+    ["litterae, -arum f.", "Wissenschaft, Literatur; Brief"],
+    ["villa, -ae f.", "Landgut"],
+    ["scribere, scribo, scripsi", "schreiben"],
+    ["rogare", "bitten, fragen"],
+    ["mirari", "sich wundern, bewundern"],
+    ["cupere, cupio, cupivi", "wünschen, begehren"],
+    ["fama, -ae f.", "Ruf, Gerücht"],
+    ["gloria, -ae f.", "Ruhm"],
+    ["dignitas, -atis f.", "Ansehen, Würde"],
+    ["cura, -ae f.", "Sorge, Pflege"],
+    ["timor, -oris m.", "Furcht"],
+    ["mors, mortis f.", "Tod"],
+    ["servus, -i m.", "Sklave"],
+    ["libertus, -i m.", "Freigelassener"],
+    ["Christiani, -orum m.", "die Christen"],
+    ["supplicium, -i n.", "Hinrichtung, Strafe"],
+    ["mons Vesuvius", "der Vesuv"],
+    ["cinis, -eris m.", "Asche"],
+    ["terrae motus, -us m.", "Erdbeben"],
+    ["nubes, -is f.", "Wolke"],
+    ["patronus, -i m.", "Anwalt, Schutzherr"],
+    ["orator, -oris m.", "Redner"],
+    ["iudicium, -i n.", "Urteil, Gericht"],
+    ["gaudere, gaudeo, gavisus sum", "sich freuen"],
+    ["vitium, -i n.", "Fehler, Laster"]
+  ],
+  "Sallust: coniuratio Catilinae": [
+    ["coniuratio, -onis f.", "Verschwörung"],
+    ["coniurati, -orum m.", "die Verschworenen"],
+    ["res publica, rei publicae f.", "Staat"],
+    ["res novae", "Umsturz, Revolution"],
+    ["consul, -ulis m.", "Konsul"],
+    ["senatus, -us m.", "Senat"],
+    ["nobilitas, -atis f.", "Adel"],
+    ["virtus, -utis f.", "Tüchtigkeit, Tapferkeit"],
+    ["ambitio, -onis f.", "Ehrgeiz"],
+    ["avaritia, -ae f.", "Habgier"],
+    ["luxuria, -ae f.", "Genusssucht, Verschwendung"],
+    ["mos, moris m.", "Sitte, Brauch"],
+    ["mores, -um m.", "Charakter, Sitten"],
+    ["pecunia, -ae f.", "Geld"],
+    ["divitiae, -arum f.", "Reichtum"],
+    ["potentia, -ae f.", "Macht"],
+    ["libertas, -atis f.", "Freiheit"],
+    ["dominatio, -onis f.", "Herrschaft"],
+    ["metus, -us m.", "Furcht"],
+    ["audacia, -ae f.", "Kühnheit, Frechheit"],
+    ["facinus, -oris n.", "Tat, Untat"],
+    ["scelus, -eris n.", "Verbrechen"],
+    ["egestas, -atis f.", "Armut, Not"],
+    ["insidiae, -arum f.", "Hinterhalt, Anschlag"],
+    ["oppugnare", "bestürmen, angreifen"],
+    ["patria, -ae f.", "Vaterland"],
+    ["civis, -is m.", "Bürger"],
+    ["hostis, -is m.", "Feind"],
+    ["bellum, -i n.", "Krieg"],
+    ["pax, pacis f.", "Frieden"]
+  ]
+};
+
+let thema = Object.keys(DATEN)[0];
+let richtungLD = true;
+let aktuell = null;
+let umgedreht = false;
+let stand = JSON.parse(localStorage.getItem("lateinStand") || "{}");
+
+const sel = document.getElementById("thema");
+Object.keys(DATEN).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = k; sel.appendChild(o); });
+
+function id(paar) { return paar[0]; }
+function gewicht(paar) { const s = stand[id(paar)] || 0; return Math.max(1, 4 - s); }
+
+function naechste() {
+  const liste = DATEN[thema];
+  const gesamt = liste.reduce((a, p) => a + gewicht(p), 0);
+  let r = Math.random() * gesamt;
+  aktuell = null;
+  for (const p of liste) { r -= gewicht(p); if (r <= 0) { aktuell = p; break; } }
+  if (!aktuell) aktuell = liste[0];
+  umgedreht = false;
+  zeige();
+}
+
+function zeige() {
+  document.getElementById("vorne").textContent = richtungLD ? aktuell[0] : aktuell[1];
+  document.getElementById("hinten").textContent = umgedreht ? (richtungLD ? aktuell[1] : aktuell[0]) : "";
+  document.getElementById("hinweis").style.display = umgedreht ? "none" : "block";
+  const liste = DATEN[thema];
+  const sicher = liste.filter(p => (stand[id(p)] || 0) >= 3).length;
+  document.getElementById("stand").textContent = sicher + " von " + liste.length + " sicher gelernt";
+}
+
+document.getElementById("karte").onclick = () => { umgedreht = !umgedreht; zeige(); };
+document.getElementById("gewusst").onclick = () => { stand[id(aktuell)] = Math.min(3, (stand[id(aktuell)] || 0) + 1); speichern(); naechste(); };
+document.getElementById("nicht").onclick = () => { stand[id(aktuell)] = 0; speichern(); naechste(); };
+document.getElementById("richtung").onclick = (e) => { richtungLD = !richtungLD; e.target.textContent = richtungLD ? "Latein → Deutsch" : "Deutsch → Latein"; naechste(); };
+document.getElementById("reset").onclick = () => { if (confirm("Lernstand wirklich löschen?")) { stand = {}; speichern(); naechste(); } };
+sel.onchange = () => { thema = sel.value; naechste(); };
+
+function speichern() { localStorage.setItem("lateinStand", JSON.stringify(stand)); }
+
+naechste();
+</script>
+</body>
+</html>
