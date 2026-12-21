@@ -1,4 +1,4 @@
-const VERSION = "4.0";
+const VERSION = "4.1";
 document.getElementById("version").textContent = "Version " + VERSION;
 
 if (Object.keys(DATEN).length === 0) {
@@ -199,9 +199,10 @@ function naechste() {
   document.getElementById("tintRichtig").style.opacity = 0;
   document.getElementById("tintFalsch").style.opacity = 0;
   document.getElementById("vorne").classList.remove("leer");
-  document.getElementById("vorne").textContent = aktuell[0];
-  document.getElementById("hinten").textContent = aktuell[1];
-  document.getElementById("hintenLat").textContent = aktuell[0];
+  const [frage, loesung] = einst.deutschLatein ? [aktuell[1], aktuell[0]] : [aktuell[0], aktuell[1]];
+  document.getElementById("vorne").textContent = frage;
+  document.getElementById("hinten").textContent = loesung;
+  document.getElementById("hintenLat").textContent = frage;
   merkStatus();
   rahmen.classList.add("sofort"); karte.classList.add("sofort");
   void rahmen.offsetWidth;
@@ -407,23 +408,25 @@ document.getElementById("merk").onclick = () => {
   b.classList.remove("puls"); void b.offsetWidth; b.classList.add("puls");
   if (neu) meldung("★ Gemerkt");
 };
-document.getElementById("reset").onclick = () => { if (confirm("Lernstand und Streak wirklich zurücksetzen? Deine Lesezeichen bleiben erhalten.")) { lern = {}; tageslog = {}; streak = { tage: [], rekord: 0 }; speichern(); streakAnzeigen(); statistikZeigen(); naechste(); } };
+document.getElementById("reset").onclick = () => { if (confirm("Lernstand und Streak wirklich zurücksetzen? Deine Lesezeichen bleiben erhalten.")) { lern = {}; tageslog = {}; streak = { tage: [], rekord: 0 }; speichern(); streakAnzeigen(); naechste(); meldung("Lernstand zurückgesetzt"); } };
 document.getElementById("tabLernen").onclick = () => ansicht("Lernen");
 document.getElementById("tabStats").onclick = () => ansicht("Stats");
 document.getElementById("tabListe").onclick = () => ansicht("Liste");
 
 // ---- Einstellungen ----
-let einst = { dunkel: false, hinweise: true };
+let einst = { dunkel: false, hinweise: true, deutschLatein: false };
 try { Object.assign(einst, JSON.parse(localStorage.getItem("lateinEinst") || "{}")); } catch (e) {}
 function einstAnwenden() {
   document.documentElement.classList.toggle("dunkel", !!einst.dunkel);
   document.body.classList.toggle("ohneHinweise", !einst.hinweise);
   document.getElementById("swDunkel").classList.toggle("an", !!einst.dunkel);
   document.getElementById("swHinweise").classList.toggle("an", !!einst.hinweise);
+  document.getElementById("swRichtung").classList.toggle("an", !!einst.deutschLatein);
   try { localStorage.setItem("lateinEinst", JSON.stringify(einst)); } catch (e) {}
 }
 document.getElementById("swDunkel").onclick = () => { einst.dunkel = !einst.dunkel; einstAnwenden(); };
 document.getElementById("swHinweise").onclick = () => { einst.hinweise = !einst.hinweise; einstAnwenden(); };
+document.getElementById("swRichtung").onclick = () => { einst.deutschLatein = !einst.deutschLatein; einstAnwenden(); naechste(); };
 document.getElementById("tabEinst").onclick = () => ansicht("Einst");
 einstAnwenden();
 document.querySelectorAll("#zeitTabs button").forEach(b => b.onclick = () => {
