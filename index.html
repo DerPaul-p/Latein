@@ -26,7 +26,7 @@
   .bar { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; }
   .fortschritt { height: 8px; background: #dfe8e0; border-radius: 4px; overflow: hidden; margin-bottom: 14px; }
   .fortschritt div { height: 100%; width: 0%; background: linear-gradient(90deg, #4caf72, #1a9d5a); transition: width 0.5s ease; }
-  #buehne { position: relative; touch-action: pan-y; }
+  #buehne { position: relative; touch-action: none; }
   #rahmen { position: relative; min-height: 220px; transition: transform 0.25s ease-out, opacity 0.25s ease-out; }
   #rahmen.zieht { transition: none; }
   #rahmen.rein { animation: rein 0.22s ease-out; }
@@ -81,7 +81,54 @@
   #meldung.zeigen { transform: translate(-50%, 0); }
   #version { text-align: center; color: #9aa59d; font-size: 0.75rem; margin: 24px 0 8px; }
   #fehler { display: none; background: #fde2e2; color: #a52a2a; padding: 14px; border-radius: 12px; text-align: center; font-weight: 600; margin-bottom: 12px; }
+  /* Einstellungen, Überspringen, Dunkler Modus */
+  #tabEinst { flex: 0 0 50px; font-size: 1.15rem; padding: 10px 0; }
+  .ohneHinweise .klein { display: none; }
+  .einst { background: #fff; border-radius: 14px; padding: 4px 14px; box-shadow: 0 2px 8px #0001; }
+  .zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid #eee; }
+  .zeile:last-child { border-bottom: none; }
+  .zeile strong { display: block; font-size: 1rem; }
+  .zeile small { color: #667; font-size: 0.82rem; }
+  .schalter { position: relative; flex: 0 0 52px; width: 52px; height: 30px; padding: 0; border: none; border-radius: 15px; background: #c9d3cb; transition: background 0.2s ease; }
+  .schalter::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: transform 0.2s ease; }
+  .schalter.an { background: #1a9d5a; }
+  .schalter.an::after { transform: translateX(22px); }
+  #skipHinweis { position: absolute; left: 14px; right: 14px; top: 12px; height: 28px; border-radius: 14px; background: #1a5f3a22; overflow: hidden; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; z-index: 6; transition: opacity 0.15s ease; }
+  #skipHinweis.zeigen { opacity: 1; }
+  #skipFuell { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: #4caf72aa; }
+  #skipFuell.laeuft { width: 100%; transition: width 1s linear; }
+  #skipHinweis span { position: relative; font-size: 0.8rem; font-weight: 700; color: #1a5f3a; }
+  .dunkel { background: #101513; color-scheme: dark; }
+  .dunkel body { background: linear-gradient(160deg, #101513, #18211d); color: #e6ece8; }
+  .dunkel select, .dunkel button { background: #232d28; color: #e6ece8; border-color: #34423b; }
+  .dunkel .tabs { background: #1d2622; }
+  .dunkel .tabs button { background: transparent; color: #c5d1ca; }
+  .dunkel .tabs button.aktiv { background: #2e8b57; color: #fff; }
+  .dunkel #streak, .dunkel .kachel, .dunkel .einst, .dunkel table { background: #1d2622; box-shadow: 0 2px 8px #0006; }
+  .dunkel .fortschritt, .dunkel .tz-balken { background: #2a3630; }
+  .dunkel .seite { background: #1f2824; box-shadow: 0 6px 20px #0008; }
+  .dunkel .seite.hinten { background: #1b2b22; }
+  .dunkel #hinten { color: #6fd29a; }
+  .dunkel #hintenLat { color: #9aa8a0; }
+  .dunkel .klein { color: #7d8b83; }
+  .dunkel #nicht { background: #4a2626; color: #ffb4b4; }
+  .dunkel #gewusst { background: #1f4a30; color: #a6f0c0; }
+  .dunkel #merk { background: #232d28; color: #7d8b83; }
+  .dunkel #merk.an { background: #4a4020; color: #ffd24a; }
+  .dunkel #stand, .dunkel #tzText, .dunkel .kachel span, .dunkel .zeile small, .dunkel #vorne.leer { color: #9aa8a0; }
+  .dunkel .balken { background: #4a2626; }
+  .dunkel th { background: #26332d; }
+  .dunkel th, .dunkel td, .dunkel .zeile { border-bottom-color: #2f3d36; }
+  .dunkel .stern { background: transparent; color: #7d8b83; }
+  .dunkel .stern.an { color: #ffd24a; }
+  .dunkel .schalter { background: #3a4640; }
+  .dunkel .schalter.an { background: #2e8b57; }
+  .dunkel #skipHinweis { background: #ffffff18; }
+  .dunkel #skipHinweis span { color: #a6f0c0; }
+  .dunkel #version { color: #6b7a72; }
+  .dunkel #fehler { background: #4a2626; color: #ffb4b4; }
 </style>
+<script>try { if (JSON.parse(localStorage.getItem("lateinEinst") || "{}").dunkel) document.documentElement.classList.add("dunkel"); } catch (e) {}</script>
 </head>
 <body>
 <canvas id="konfetti"></canvas>
@@ -98,6 +145,7 @@
     <button id="tabLernen" class="aktiv">Lernen</button>
     <button id="tabStats">Statistik</button>
     <button id="tabListe">Wörter</button>
+    <button id="tabEinst" aria-label="Einstellungen">⚙</button>
   </div>
 
   <div id="ansichtLernen" class="ansicht">
@@ -112,16 +160,17 @@
           <div id="karte">
             <div class="seite">
               <div id="vorne"></div>
-              <div class="klein">Tippen zum Umdrehen, wischen zum Bewerten</div>
+              <div class="klein">Tippen zum Umdrehen, wischen zum Bewerten, nach oben ziehen und halten zum Überspringen</div>
             </div>
             <div class="seite hinten">
               <div id="hintenLat"></div>
               <div id="hinten"></div>
-              <div class="klein">Rechts wischen = gewusst, links = nicht gewusst</div>
+              <div class="klein">Rechts wischen = gewusst, links = nicht gewusst, hoch halten = überspringen</div>
             </div>
           </div>
         </div>
         <div id="tintRichtig"></div><div id="tintFalsch"></div>
+        <div id="skipHinweis"><div id="skipFuell"></div><span>Halten zum Überspringen</span></div>
       </div>
     </div>
     <div class="antwort">
@@ -173,6 +222,19 @@
     </table>
   </div>
 
+  <div id="ansichtEinst" class="versteckt">
+    <div class="einst">
+      <div class="zeile">
+        <div><strong>Dunkler Modus</strong><small>Dunkles Design statt hell</small></div>
+        <button class="schalter" id="swDunkel" aria-label="Dunkler Modus"></button>
+      </div>
+      <div class="zeile">
+        <div><strong>Hinweise auf der Karte</strong><small>Texte wie „Tippen zum Umdrehen“</small></div>
+        <button class="schalter an" id="swHinweise" aria-label="Hinweise auf der Karte"></button>
+      </div>
+    </div>
+  </div>
+
   <div id="version"></div>
 </div>
 
@@ -182,7 +244,7 @@ var DATEN = {};
 </script>
 <script src="wortlisten.js"></script>
 <script>
-const VERSION = "3.4";
+const VERSION = "3.5";
 document.getElementById("version").textContent = "Version " + VERSION;
 
 if (Object.keys(DATEN).length === 0) {
@@ -429,13 +491,15 @@ let startX = null, startY = null, dx = 0, bewegt = false;
 const buehne = document.getElementById("buehne");
 buehne.addEventListener("touchstart", e => {
   if (gesperrt) return;
-  startX = e.touches[0].clientX; startY = e.touches[0].clientY; dx = 0; bewegt = false;
+  startX = e.touches[0].clientX; startY = e.touches[0].clientY; dx = 0; bewegt = false; hoch = false;
   rahmen.classList.add("zieht");
 }, { passive: true });
 buehne.addEventListener("touchmove", e => {
   if (startX === null || gesperrt) return;
   dx = e.touches[0].clientX - startX;
   const dy = e.touches[0].clientY - startY;
+  if (!bewegt && !hoch && dy < -14 && Math.abs(dy) > Math.abs(dx)) { hoch = true; }
+  if (hoch) { hochZiehen(dy); return; }
   if (!bewegt && Math.abs(dx) < 10) return;
   if (!bewegt && Math.abs(dy) > Math.abs(dx)) { startX = null; rahmen.classList.remove("zieht"); return; }
   bewegt = true;
@@ -446,6 +510,7 @@ buehne.addEventListener("touchmove", e => {
 }, { passive: true });
 buehne.addEventListener("touchend", () => {
   if (startX === null) return;
+  if (hoch) { hoch = false; startX = null; haltAbbrechen(); rahmen.classList.remove("zieht"); rahmen.style.transform = ""; return; }
   startX = null;
   rahmen.classList.remove("zieht");
   if (bewegt && Math.abs(dx) > 90) { antwort(dx > 0); }
@@ -458,6 +523,41 @@ buehne.addEventListener("touchend", () => {
   bewegt = false;
 });
 karte.addEventListener("click", () => { if (!("ontouchstart" in window)) umdrehen(); });
+
+// ---- Überspringen: Karte hochziehen und ca. 1 Sekunde halten ----
+let hoch = false, haltTimer = null, haltStart = 0;
+const HALT_MS = 1000, HOCH_PX = 70;
+function hochZiehen(dy) {
+  const y = Math.max(-110, Math.min(0, dy));
+  rahmen.style.transform = "translateY(" + y + "px) scale(" + (1 + y / 1200) + ")";
+  if (dy < -HOCH_PX && !haltStart) { haltStart = 1; skipStart(); }
+  else if (dy >= -HOCH_PX && haltStart) { haltAbbrechen(); }
+}
+function skipStart() {
+  document.getElementById("skipHinweis").classList.add("zeigen");
+  const f = document.getElementById("skipFuell");
+  f.classList.remove("laeuft"); void f.offsetWidth; f.classList.add("laeuft");
+  haltTimer = setTimeout(() => { haltTimer = null; ueberspringen(); }, HALT_MS);
+}
+function haltAbbrechen() {
+  clearTimeout(haltTimer); haltTimer = null; haltStart = 0;
+  document.getElementById("skipHinweis").classList.remove("zeigen");
+  document.getElementById("skipFuell").classList.remove("laeuft");
+}
+function ueberspringen() {
+  if (gesperrt) return;
+  gesperrt = true; hoch = false; startX = null; haltStart = 0;
+  document.getElementById("skipHinweis").classList.remove("zeigen");
+  document.getElementById("skipFuell").classList.remove("laeuft");
+  rahmen.classList.remove("zieht");
+  rahmen.style.opacity = "0";
+  rahmen.style.transform = "translateY(-120%) scale(0.9)";
+  setTimeout(naechste, 240);
+}
+buehne.addEventListener("touchcancel", () => {
+  if (hoch) { hoch = false; haltAbbrechen(); }
+  startX = null; rahmen.classList.remove("zieht"); rahmen.style.transform = "";
+});
 
 // ---- Statistik ----
 function statistikZeigen() {
@@ -524,7 +624,7 @@ function listeZeigen() {
 
 // ---- Ansichten ----
 function ansicht(name) {
-  ["Lernen", "Stats", "Liste"].forEach(n => {
+  ["Lernen", "Stats", "Liste", "Einst"].forEach(n => {
     const el = document.getElementById("ansicht" + n);
     el.classList.toggle("versteckt", n !== name);
     if (n === name) { el.classList.remove("ansicht"); void el.offsetWidth; el.classList.add("ansicht"); }
@@ -557,6 +657,21 @@ document.getElementById("reset").onclick = () => { if (confirm("Lernstand und St
 document.getElementById("tabLernen").onclick = () => ansicht("Lernen");
 document.getElementById("tabStats").onclick = () => ansicht("Stats");
 document.getElementById("tabListe").onclick = () => ansicht("Liste");
+
+// ---- Einstellungen ----
+let einst = { dunkel: false, hinweise: true };
+try { Object.assign(einst, JSON.parse(localStorage.getItem("lateinEinst") || "{}")); } catch (e) {}
+function einstAnwenden() {
+  document.documentElement.classList.toggle("dunkel", !!einst.dunkel);
+  document.body.classList.toggle("ohneHinweise", !einst.hinweise);
+  document.getElementById("swDunkel").classList.toggle("an", !!einst.dunkel);
+  document.getElementById("swHinweise").classList.toggle("an", !!einst.hinweise);
+  try { localStorage.setItem("lateinEinst", JSON.stringify(einst)); } catch (e) {}
+}
+document.getElementById("swDunkel").onclick = () => { einst.dunkel = !einst.dunkel; einstAnwenden(); };
+document.getElementById("swHinweise").onclick = () => { einst.hinweise = !einst.hinweise; einstAnwenden(); };
+document.getElementById("tabEinst").onclick = () => ansicht("Einst");
+einstAnwenden();
 document.querySelectorAll("#zeitTabs button").forEach(b => b.onclick = () => {
   zeitraum = b.dataset.z;
   document.querySelectorAll("#zeitTabs button").forEach(x => x.classList.toggle("aktiv", x === b));
