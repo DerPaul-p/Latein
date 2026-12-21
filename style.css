@@ -121,13 +121,25 @@
   .dunkel #version { color: #6b7a72; }
   .dunkel #fehler { background: #4a2626; color: #ffb4b4; }
   /* Latein-Lauf */
-  #spielStand { text-align: center; font-weight: 700; margin-bottom: 8px; white-space: pre; }
+  #spielStand { text-align: center; font-size: 0.85rem; opacity: 0.7; margin-bottom: 8px; }
   #spielFeld { position: relative; height: min(62vh, 520px); border-radius: 18px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
   #spielCanvas { width: 100%; height: 100%; display: block; }
-  #spielFrage { position: absolute; top: 8px; left: 6px; right: 6px; text-align: center; color: #1f2a24; pointer-events: none; }
+  #spielFrage { position: absolute; top: 54px; left: 6px; right: 6px; text-align: center; color: #1f2a24; pointer-events: none; }
   #spielWort { display: inline-block; background: #fff; padding: 6px 14px; border-radius: 12px; font-weight: 700; font-size: 1.2rem; }
   .wahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
   .wahlen div { background: #fff; border-radius: 10px; padding: 6px 3px; font-size: 0.8rem; font-weight: 600; overflow-wrap: anywhere; border-bottom: 5px solid #3f7fc1; }
   #wahl1 { border-color: #8a5cc2; } #wahl2 { border-color: #d98a2b; }
   #spielTafel { position: absolute; inset: 0; background: #000a; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; white-space: pre-line; }
   #spielFrage.versteckt, #spielTafel.versteckt { display: none; }
+  .hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; }
+  .hud span { display: flex; align-items: center; gap: 7px; background: #0009; color: #fff; padding: 6px 14px; border-radius: 20px; font-variant-numeric: tabular-nums; }
+  .muenze { width: 18px; height: 18px; border-radius: 50%; background: #f4b400; border: 3px solid #ffe083; box-shadow: 0 0 6px #f4b400; }
+  #spielTafel.tot { background: #3a0d0de6; animation: einblenden 0.4s ease; }
+  #spielTafel.tot #spielText { font-size: 1.1rem; font-weight: 700; }
+  #spielErgebnis { width: 100%; max-width: 280px; }
+  #spielErgebnis.versteckt { display: none; }
+  .werte { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .werte div { background: #ffffff1f; border-radius: 14px; padding: 12px; }
+  .werte b { display: block; font-size: 1.7rem; }
+  #endeRekord { font-weight: 700; color: #ffd24a; }
+  #spielStart { font-weight: 700; padding: 14px 28px; }

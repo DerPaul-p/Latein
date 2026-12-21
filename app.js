@@ -1,4 +1,4 @@
-const VERSION = "4.2";
+const VERSION = "4.3";
 document.getElementById("version").textContent = "Version " + VERSION;
 
 if (Object.keys(DATEN).length === 0) {

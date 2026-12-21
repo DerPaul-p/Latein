@@ -8,12 +8,19 @@ let rekord = +localStorage.getItem("lateinLaufRekord") || 0;
 const zufall = a => a[Math.floor(Math.random() * a.length)];
 const mischen = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-function hud() { $("spielStand").textContent = "🪙 " + (s ? s.muenzen : 0) + "   Gesamt: " + muenzen + "   Rekord: " + rekord + " m"; }
-function tafel(text, knopf) { $("spielText").textContent = text; $("spielStart").textContent = knopf; $("spielTafel").classList.remove("versteckt"); }
+function hud() {
+  $("hudMuenzen").textContent = s ? s.muenzen : 0;
+  $("hudMeter").textContent = (s ? Math.floor(s.meter) : 0) + " m";
+  $("spielStand").textContent = "Münzen gesamt: " + muenzen + " · Rekord: " + rekord + " m";
+}
+function tafel(text, knopf) {
+  $("spielText").textContent = text; $("spielStart").textContent = knopf;
+  $("spielTafel").classList.remove("versteckt", "tot"); $("spielErgebnis").classList.add("versteckt");
+}
 function frageWeg() { $("spielFrage").classList.add("versteckt"); }
 
 function neu() {
-  s = { bahn: 1, x: 1, sprung: 0, dinge: [], zeit: 0, naechste: 0.5, frageIn: 20 + Math.random() * 10, frage: null, muenzen: 0, meter: 0 };
+  s = { bahn: 1, x: 1, sprung: 0, dinge: [], zeit: 0, naechste: 0.5, frageIn: 10 + Math.random() * 5, frage: null, muenzen: 0, meter: 0 };
   frageWeg(); hud();
 }
 function reihe() {
@@ -25,12 +32,12 @@ function reihe() {
 function frageStarten() {
   let liste = wortliste();
   if (!liste.length) liste = alleWoerter();
-  if (!liste.length) { s.frageIn = 20; return; }
+  if (!liste.length) { s.frageIn = 10; return; }
   let r = Math.random() * liste.reduce((a, p) => a + gewicht(p), 0);
   const wort = liste.find(p => (r -= gewicht(p)) <= 0) || liste[0];
   const falsche = mischen([...new Set(alleWoerter().map(p => p[1]).filter(d => d !== wort[1]))]).slice(0, 2);
   const wahl = mischen([wort[1], ...falsche]);
-  s.frage = { wort, richtig: wahl.indexOf(wort[1]), z: 1 };
+  s.frage = { wort, richtig: wahl.indexOf(wort[1]), z: 1, dauer: Math.max(3.5, 6 - s.zeit / 60) };
   $("spielWort").textContent = wort[0];
   wahl.forEach((t, i) => $("wahl" + i).textContent = t);
   $("spielFrage").classList.remove("versteckt");
@@ -42,31 +49,36 @@ function werten(richtig) {
   const neuerTag = tagVermerken();
   speichern(); streakAnzeigen(neuerTag); stand();
   s.frage = null; frageWeg();
-  s.frageIn = 20 + Math.random() * 10; s.naechste = 1;
+  s.frageIn = 10 + Math.random() * 5; s.naechste = 1;
   if (richtig) { sammeln(10); meldung("Richtig! +10 Münzen"); }
   else ende("Falsche Bahn.\n" + wort[0] + " = " + wort[1]);
 }
 function sammeln(n) { s.muenzen += n; muenzen += n; localStorage.setItem("lateinMuenzen", muenzen); hud(); }
 function ende(text) {
   const m = Math.floor(s.meter), punkte = s.muenzen;
-  if (m > rekord) { rekord = m; localStorage.setItem("lateinLaufRekord", m); }
+  const neuerRekord = m > rekord;
+  if (neuerRekord) { rekord = m; localStorage.setItem("lateinLaufRekord", m); }
   stopp(); frageWeg(); hud(); s = null;
-  tafel(text + "\n" + m + " m und " + punkte + " Münzen", "Nochmal");
+  tafel(text, "Nochmal laufen");
+  $("spielTafel").classList.add("tot"); $("spielErgebnis").classList.remove("versteckt");
+  $("endeMeter").textContent = m + " m"; $("endeMuenzen").textContent = punkte;
+  $("endeRekord").textContent = neuerRekord ? "🏆 Neuer Rekord!" : "Rekord: " + rekord + " m";
 }
 function schritt(dt) {
   s.zeit += dt;
-  const tempo = Math.min(0.75, 0.45 + s.zeit / 400);
+  const tempo = Math.min(1.05, 0.6 + s.zeit / 240);
   s.meter += dt * tempo * 20;
+  $("hudMeter").textContent = Math.floor(s.meter) + " m";
   s.x += (s.bahn - s.x) * Math.min(1, dt * 16);
   s.sprung = Math.max(0, s.sprung - dt);
   if (s.frage) {
-    s.frage.z -= dt / 7; // 7 Sekunden Zeit zum Lesen
+    s.frage.z -= dt / s.frage.dauer;
     if (s.frage.z <= 0) werten(s.bahn === s.frage.richtig);
     if (!s) return;
   } else {
     s.frageIn -= dt; s.naechste -= dt;
     if (s.frageIn <= 0) { if (!s.dinge.length) frageStarten(); }
-    else if (s.naechste <= 0) { reihe(); s.naechste = 0.55 / tempo; }
+    else if (s.naechste <= 0) { reihe(); s.naechste = 0.6 / tempo; }
   }
   for (const d of s.dinge) {
     d.z -= dt * tempo;
