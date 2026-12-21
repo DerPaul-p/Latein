@@ -27,10 +27,11 @@
   .fortschritt { height: 8px; background: #dfe8e0; border-radius: 4px; overflow: hidden; margin-bottom: 14px; }
   .fortschritt div { height: 100%; width: 0%; background: linear-gradient(90deg, #4caf72, #1a9d5a); transition: width 0.5s ease; }
   #buehne { position: relative; touch-action: pan-y; }
-  #rahmen { position: relative; min-height: 220px; transition: transform 0.35s ease, opacity 0.35s ease; }
+  #rahmen { position: relative; min-height: 220px; transition: transform 0.25s ease-out, opacity 0.25s ease-out; }
   #rahmen.zieht { transition: none; }
-  #rahmen.rein { animation: rein 0.35s ease; }
-  @keyframes rein { from { opacity: 0; transform: translateY(24px) scale(0.96); } to { opacity: 1; transform: none; } }
+  #rahmen.rein { animation: rein 0.22s ease-out; }
+  #rahmen.sofort, #karte.sofort { transition: none !important; }
+  @keyframes rein { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
   #flip { perspective: 900px; min-height: 220px; position: relative; }
   #karte { position: relative; min-height: 220px; cursor: pointer; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(.3,.7,.3,1); user-select: none; -webkit-user-select: none; }
   #karte.dreht { transform: rotateY(180deg); }
@@ -132,8 +133,13 @@
   </div>
 
   <div id="ansichtStats" class="versteckt">
+    <div class="tabs" id="zeitTabs">
+      <button data-z="tag">Tag</button>
+      <button data-z="woche">Woche</button>
+      <button data-z="gesamt" class="aktiv">Insgesamt</button>
+    </div>
     <div class="kacheln">
-      <div class="kachel"><b id="sAbgefragt">0</b><span>Abfragen insgesamt</span></div>
+      <div class="kachel"><b id="sAbgefragt">0</b><span>Abfragen</span></div>
       <div class="kachel"><b id="sBearbeitet">0</b><span>verschiedene Wörter geübt</span></div>
       <div class="kachel"><b id="sRichtig">0</b><span>richtig</span></div>
       <div class="kachel"><b id="sFalsch">0</b><span>falsch</span></div>
@@ -176,7 +182,7 @@ var DATEN = {};
 </script>
 <script src="wortlisten.js"></script>
 <script>
-const VERSION = "3.3";
+const VERSION = "3.4";
 document.getElementById("version").textContent = "Version " + VERSION;
 
 if (Object.keys(DATEN).length === 0) {
@@ -203,6 +209,7 @@ const rahmen = document.getElementById("rahmen");
 function speichern() {
   localStorage.setItem("lateinLern", JSON.stringify(lern));
   localStorage.setItem("lateinStreak", JSON.stringify(streak));
+  localStorage.setItem("lateinTage", JSON.stringify(tageslog));
 }
 function eintrag(p) {
   const k = p[0];
@@ -228,6 +235,17 @@ function streakLaenge() {
   return n;
 }
 const ZIEL = 5;
+let zeitraum = "gesamt";
+let tageslog = JSON.parse(localStorage.getItem("lateinTage") || "{}");
+function kurz(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function logEintrag(key, richtig) {
+  const d = heute();
+  if (!tageslog[d]) tageslog[d] = { r: 0, f: 0, w: [] };
+  const l = tageslog[d];
+  if (richtig) l.r++; else l.f++;
+  const k = kurz(key);
+  if (!l.w.includes(k)) l.w.push(k);
+}
 function heutigeAnzahl() { return streak.zaehler && streak.zaehler.datum === heute() ? streak.zaehler.n : 0; }
 function tagesziel() {
   const geschafft = streak.tage.includes(heute());
@@ -339,6 +357,9 @@ function leerKarte() {
   document.getElementById("tintFalsch").style.opacity = 0;
   const v = document.getElementById("vorne");
   v.classList.add("leer");
+  rahmen.classList.add("sofort"); karte.classList.add("sofort");
+  void rahmen.offsetWidth;
+  rahmen.classList.remove("sofort"); karte.classList.remove("sofort");
   v.textContent = Object.keys(DATEN).length === 0 ? "Keine Wörter geladen" : (thema === MERK ? "Noch nichts gemerkt. Tippe bei einem Wort auf ☆." : "In diesem Thema sind keine Wörter.");
   document.getElementById("hinten").textContent = "";
   document.getElementById("hintenLat").textContent = "";
@@ -366,6 +387,9 @@ function naechste() {
   document.getElementById("hinten").textContent = aktuell[1];
   document.getElementById("hintenLat").textContent = aktuell[0];
   merkStatus();
+  rahmen.classList.add("sofort"); karte.classList.add("sofort");
+  void rahmen.offsetWidth;
+  rahmen.classList.remove("sofort"); karte.classList.remove("sofort");
   rahmen.classList.remove("rein"); void rahmen.offsetWidth; rahmen.classList.add("rein");
   stand();
 }
@@ -385,6 +409,7 @@ function antwort(richtig) {
   gesperrt = true;
   const e = eintrag(aktuell);
   if (richtig) { e.r++; e.s = Math.min(3, e.s + 1); serieRichtig++; } else { e.f++; e.s = 0; serieRichtig = 0; }
+  logEintrag(aktuell[0], richtig);
   const neuerTag = tagVermerken();
   speichern();
   streakAnzeigen(neuerTag);
@@ -395,8 +420,8 @@ function antwort(richtig) {
   if (richtig && serieRichtig > 0 && serieRichtig % 5 === 0) { konfetti(); meldung(serieRichtig + " richtig in Folge!"); }
   rahmen.classList.remove("zieht");
   rahmen.style.opacity = "0";
-  rahmen.style.transform = "translateX(" + (richtig ? 140 : -140) + "%) rotate(" + (richtig ? 18 : -18) + "deg)";
-  setTimeout(naechste, 360);
+  rahmen.style.transform = "translateX(" + (richtig ? 120 : -120) + "%) rotate(" + (richtig ? 10 : -10) + "deg)";
+  setTimeout(naechste, 240);
 }
 
 // ---- Wischen: der Rahmen wandert, nicht die gedrehte Karte ----
@@ -443,16 +468,23 @@ function statistikZeigen() {
     if (e && (e.r + e.f) > 0) geuebt++;
     if (e && e.s >= 3) sicher++;
   });
-  Object.values(lern).forEach(e => { r += e.r; f += e.f; });
+  let tw = geuebt;
+  if (zeitraum === "gesamt") { Object.values(lern).forEach(e => { r += e.r; f += e.f; }); }
+  else {
+    const ids = new Set();
+    const tage = zeitraum === "tag" ? [heute()] : [0, 1, 2, 3, 4, 5, 6].map(i => tagMinus(heute(), i));
+    tage.forEach(d => { const l = tageslog[d]; if (l) { r += l.r; f += l.f; l.w.forEach(x => ids.add(x)); } });
+    tw = ids.size;
+  }
   const gesamt = r + f;
   const prozent = gesamt === 0 ? 0 : Math.round(r * 100 / gesamt);
   document.getElementById("sAbgefragt").textContent = gesamt;
-  document.getElementById("sBearbeitet").textContent = geuebt + " von " + alle.length;
+  document.getElementById("sBearbeitet").textContent = zeitraum === "gesamt" ? geuebt + " von " + alle.length : tw;
   document.getElementById("sRichtig").textContent = r;
   document.getElementById("sFalsch").textContent = f;
   document.getElementById("sProzent").textContent = prozent + " %";
   document.getElementById("sBalken").style.width = prozent + "%";
-  document.getElementById("sKann").textContent = sicher + " Wörter sitzen sicher, " + (alle.length - sicher) + " noch nicht";
+  document.getElementById("sKann").textContent = "Insgesamt: " + sicher + " Wörter sitzen sicher, " + (alle.length - sicher) + " noch nicht";
   document.getElementById("sStreak").textContent = streakLaenge() + " Tage";
   document.getElementById("sRekord").textContent = "Rekord: " + streak.rekord + " Tage";
 }
@@ -521,10 +553,15 @@ document.getElementById("merk").onclick = () => {
   b.classList.remove("puls"); void b.offsetWidth; b.classList.add("puls");
   if (neu) meldung("★ Gemerkt");
 };
-document.getElementById("reset").onclick = () => { if (confirm("Lernstand und Streak wirklich zurücksetzen? Deine Lesezeichen bleiben erhalten.")) { lern = {}; streak = { tage: [], rekord: 0 }; speichern(); streakAnzeigen(); statistikZeigen(); naechste(); } };
+document.getElementById("reset").onclick = () => { if (confirm("Lernstand und Streak wirklich zurücksetzen? Deine Lesezeichen bleiben erhalten.")) { lern = {}; tageslog = {}; streak = { tage: [], rekord: 0 }; speichern(); streakAnzeigen(); statistikZeigen(); naechste(); } };
 document.getElementById("tabLernen").onclick = () => ansicht("Lernen");
 document.getElementById("tabStats").onclick = () => ansicht("Stats");
 document.getElementById("tabListe").onclick = () => ansicht("Liste");
+document.querySelectorAll("#zeitTabs button").forEach(b => b.onclick = () => {
+  zeitraum = b.dataset.z;
+  document.querySelectorAll("#zeitTabs button").forEach(x => x.classList.toggle("aktiv", x === b));
+  statistikZeigen();
+});
 
 streakAnzeigen();
 naechste();
