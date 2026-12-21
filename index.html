@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Latein-Vokabeltrainer Abi 2027</title>
-<link rel="stylesheet" href="style.css?v=4.0">
+<link rel="stylesheet" href="style.css?v=4.1">
 <script>try { if (JSON.parse(localStorage.getItem("lateinEinst") || "{}").dunkel) document.documentElement.classList.add("dunkel"); } catch (e) {}</script>
 </head>
 <body>
@@ -81,7 +81,6 @@
       <b id="sStreak">0 Tage</b>
       <span id="sRekord"></span>
     </div>
-    <button id="reset" style="width:100%">Lernstand zurücksetzen</button>
   </div>
 
   <div id="ansichtListe" class="versteckt">
@@ -102,6 +101,10 @@
   <div id="ansichtEinst" class="versteckt">
     <div class="einst">
       <div class="zeile">
+        <div><strong>Deutsch → Latein</strong><small>Deutsch steht vorne, Latein hinten</small></div>
+        <button class="schalter" id="swRichtung" aria-label="Deutsch nach Latein"></button>
+      </div>
+      <div class="zeile">
         <div><strong>Dunkler Modus</strong><small>Dunkles Design statt hell</small></div>
         <button class="schalter" id="swDunkel" aria-label="Dunkler Modus"></button>
       </div>
@@ -110,6 +113,7 @@
         <button class="schalter an" id="swHinweise" aria-label="Hinweise auf der Karte"></button>
       </div>
     </div>
+    <button id="reset" style="width:100%; margin-top:14px">Lernstand zurücksetzen</button>
   </div>
 
   <div id="version"></div>
@@ -120,6 +124,6 @@
 var DATEN = {};
 </script>
 <script src="wortlisten.js"></script>
-<script src="app.js?v=4.0"></script>
+<script src="app.js?v=4.1"></script>
 </body>
 </html>
