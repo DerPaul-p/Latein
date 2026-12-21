@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Latein-Vokabeltrainer Abi 2027</title>
-<link rel="stylesheet" href="style.css?v=4.1">
+<link rel="stylesheet" href="style.css?v=4.2">
 <script>try { if (JSON.parse(localStorage.getItem("lateinEinst") || "{}").dunkel) document.documentElement.classList.add("dunkel"); } catch (e) {}</script>
 </head>
 <body>
@@ -20,6 +20,7 @@
   </div>
   <div class="tabs">
     <button id="tabLernen" class="aktiv">Lernen</button>
+    <button id="tabSpiel">Lauf</button>
     <button id="tabStats">Statistik</button>
     <button id="tabListe">Wörter</button>
     <button id="tabEinst" aria-label="Einstellungen">⚙</button>
@@ -56,6 +57,16 @@
       <button id="gewusst">Gewusst →</button>
     </div>
     <div id="stand"></div>
+  </div>
+
+  <div id="ansichtSpiel" class="versteckt">
+    <div id="spielStand"></div>
+    <div id="spielFeld">
+      <canvas id="spielCanvas"></canvas>
+      <div id="spielFrage" class="versteckt"><div id="spielWort"></div><div class="wahlen"><div id="wahl0"></div><div id="wahl1"></div><div id="wahl2"></div></div></div>
+      <div id="spielTafel"><div id="spielText">Latein-Lauf
+Wische links und rechts zum Bahnwechsel, nach oben zum Springen.</div><button id="spielStart">Loslaufen</button></div>
+    </div>
   </div>
 
   <div id="ansichtStats" class="versteckt">
@@ -124,6 +135,7 @@
 var DATEN = {};
 </script>
 <script src="wortlisten.js"></script>
-<script src="app.js?v=4.1"></script>
+<script src="app.js?v=4.2"></script>
+<script src="spiel.js?v=4.2"></script>
 </body>
 </html>

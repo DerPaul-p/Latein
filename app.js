@@ -1,4 +1,4 @@
-const VERSION = "4.1";
+const VERSION = "4.2";
 document.getElementById("version").textContent = "Version " + VERSION;
 
 if (Object.keys(DATEN).length === 0) {
@@ -379,12 +379,13 @@ function listeZeigen() {
 
 // ---- Ansichten ----
 function ansicht(name) {
-  ["Lernen", "Stats", "Liste", "Einst"].forEach(n => {
+  ["Lernen", "Spiel", "Stats", "Liste", "Einst"].forEach(n => {
     const el = document.getElementById("ansicht" + n);
     el.classList.toggle("versteckt", n !== name);
     if (n === name) { el.classList.remove("ansicht"); void el.offsetWidth; el.classList.add("ansicht"); }
     document.getElementById("tab" + n).classList.toggle("aktiv", n === name);
   });
+  if (name !== "Spiel" && window.spielPause) spielPause();
   if (name === "Stats") statistikZeigen();
   if (name === "Liste") listeZeigen();
 }

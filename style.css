@@ -120,3 +120,14 @@
   .dunkel #skipHinweis span { color: #a6f0c0; }
   .dunkel #version { color: #6b7a72; }
   .dunkel #fehler { background: #4a2626; color: #ffb4b4; }
+  /* Latein-Lauf */
+  #spielStand { text-align: center; font-weight: 700; margin-bottom: 8px; white-space: pre; }
+  #spielFeld { position: relative; height: min(62vh, 520px); border-radius: 18px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #spielCanvas { width: 100%; height: 100%; display: block; }
+  #spielFrage { position: absolute; top: 8px; left: 6px; right: 6px; text-align: center; color: #1f2a24; pointer-events: none; }
+  #spielWort { display: inline-block; background: #fff; padding: 6px 14px; border-radius: 12px; font-weight: 700; font-size: 1.2rem; }
+  .wahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+  .wahlen div { background: #fff; border-radius: 10px; padding: 6px 3px; font-size: 0.8rem; font-weight: 600; overflow-wrap: anywhere; border-bottom: 5px solid #3f7fc1; }
+  #wahl1 { border-color: #8a5cc2; } #wahl2 { border-color: #d98a2b; }
+  #spielTafel { position: absolute; inset: 0; background: #000a; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; white-space: pre-line; }
+  #spielFrage.versteckt, #spielTafel.versteckt { display: none; }
