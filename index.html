@@ -14,6 +14,11 @@
   button:active { transform: scale(0.94); }
   #streak { text-align: center; font-size: 1.05rem; font-weight: 700; margin-bottom: 10px; padding: 8px; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px #0001; }
   #streak.puls { animation: puls 0.6s ease; }
+  #tagesziel { margin: -2px 0 12px; }
+  .tz-balken { height: 10px; background: #dfe8e0; border-radius: 5px; overflow: hidden; }
+  #tzFuell { height: 100%; width: 0%; background: linear-gradient(90deg, #f4c542, #ff8a3d); transition: width 0.5s ease; }
+  #tzFuell.fertig { background: linear-gradient(90deg, #4caf72, #1a9d5a); }
+  #tzText { text-align: center; font-size: 0.8rem; color: #5a655d; margin-top: 4px; }
   @keyframes puls { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
   .tabs { display: flex; gap: 6px; margin-bottom: 12px; background: #dfe8e0; padding: 4px; border-radius: 14px; }
   .tabs button { flex: 1; padding: 10px 4px; font-weight: 600; border: none; background: transparent; }
@@ -34,6 +39,7 @@
   #vorne { font-size: 1.8rem; font-weight: 700; }
   #hinten { font-size: 1.5rem; font-weight: 600; color: #1a5f3a; }
   .klein { color: #8a948d; font-size: 0.85rem; margin-top: 12px; }
+  #hintenLat { font-size: 1.1rem; font-weight: 600; color: #6b756e; margin-bottom: 10px; }
   #tintRichtig, #tintFalsch { position: absolute; inset: 0; border-radius: 20px; opacity: 0; pointer-events: none; z-index: 5; }
   #tintRichtig { background: #4caf7288; }
   #tintFalsch { background: #e5737388; }
@@ -83,6 +89,10 @@
   <h1>Latein-Vokabeltrainer Abi 2027</h1>
   <div id="fehler">Die Datei wortlisten.js wurde nicht gefunden. Lege sie im selben Ordner wie die index.html an.</div>
   <div id="streak"></div>
+  <div id="tagesziel">
+    <div class="tz-balken"><div id="tzFuell"></div></div>
+    <div id="tzText"></div>
+  </div>
   <div class="tabs">
     <button id="tabLernen" class="aktiv">Lernen</button>
     <button id="tabStats">Statistik</button>
@@ -104,6 +114,7 @@
               <div class="klein">Tippen zum Umdrehen, wischen zum Bewerten</div>
             </div>
             <div class="seite hinten">
+              <div id="hintenLat"></div>
               <div id="hinten"></div>
               <div class="klein">Rechts wischen = gewusst, links = nicht gewusst</div>
             </div>
@@ -165,7 +176,7 @@ var DATEN = {};
 </script>
 <script src="wortlisten.js"></script>
 <script>
-const VERSION = "3.2";
+const VERSION = "3.3";
 document.getElementById("version").textContent = "Version " + VERSION;
 
 if (Object.keys(DATEN).length === 0) {
@@ -216,9 +227,21 @@ function streakLaenge() {
   while (tage.has(tagMinus(start, n))) n++;
   return n;
 }
+const ZIEL = 5;
+function heutigeAnzahl() { return streak.zaehler && streak.zaehler.datum === heute() ? streak.zaehler.n : 0; }
+function tagesziel() {
+  const geschafft = streak.tage.includes(heute());
+  const n = geschafft ? ZIEL : Math.min(heutigeAnzahl(), ZIEL);
+  const f = document.getElementById("tzFuell");
+  f.style.width = (n * 100 / ZIEL) + "%";
+  f.classList.toggle("fertig", geschafft);
+  document.getElementById("tzText").textContent = geschafft ? "✓ Tagesziel geschafft, deine Streak ist sicher" : "Heute: " + n + " von " + ZIEL + " Karten für die Streak";
+}
 function tagVermerken() {
   const h = heute();
-  const neu = !streak.tage.includes(h);
+  if (!streak.zaehler || streak.zaehler.datum !== h) streak.zaehler = { datum: h, n: 0 };
+  streak.zaehler.n++;
+  const neu = streak.zaehler.n >= ZIEL && !streak.tage.includes(h);
   if (neu) streak.tage.push(h);
   const n = streakLaenge();
   if (n > streak.rekord) streak.rekord = n;
@@ -227,11 +250,12 @@ function tagVermerken() {
 function streakAnzeigen(puls) {
   const n = streakLaenge();
   const geuebt = streak.tage.includes(heute());
-  let text = n === 0 ? "Noch keine Streak. Übe heute ein paar Wörter!" : "🔥 " + n + (n === 1 ? " Tag" : " Tage") + " in Folge";
-  if (n > 0 && !geuebt) text += " (übe heute, damit sie bleibt)";
+  let text = n === 0 ? "Noch keine Streak. Beantworte heute " + ZIEL + " Karten!" : "🔥 " + n + (n === 1 ? " Tag" : " Tage") + " in Folge";
+  if (n > 0 && !geuebt) text += " (noch " + Math.max(0, ZIEL - heutigeAnzahl()) + " Karten heute, damit sie bleibt)";
   const el = document.getElementById("streak");
   el.textContent = text;
   if (puls) { el.classList.remove("puls"); void el.offsetWidth; el.classList.add("puls"); }
+  tagesziel();
 }
 
 // ---- Meldung und Konfetti ----
@@ -317,6 +341,7 @@ function leerKarte() {
   v.classList.add("leer");
   v.textContent = Object.keys(DATEN).length === 0 ? "Keine Wörter geladen" : (thema === MERK ? "Noch nichts gemerkt. Tippe bei einem Wort auf ☆." : "In diesem Thema sind keine Wörter.");
   document.getElementById("hinten").textContent = "";
+  document.getElementById("hintenLat").textContent = "";
   merkStatus();
   stand();
 }
@@ -339,6 +364,7 @@ function naechste() {
   document.getElementById("vorne").classList.remove("leer");
   document.getElementById("vorne").textContent = aktuell[0];
   document.getElementById("hinten").textContent = aktuell[1];
+  document.getElementById("hintenLat").textContent = aktuell[0];
   merkStatus();
   rahmen.classList.remove("rein"); void rahmen.offsetWidth; rahmen.classList.add("rein");
   stand();
@@ -362,6 +388,7 @@ function antwort(richtig) {
   const neuerTag = tagVermerken();
   speichern();
   streakAnzeigen(neuerTag);
+  if (neuerTag && streakLaenge() <= 1) meldung("🔥 Tagesziel geschafft, deine Streak startet!");
   if (neuerTag && streakLaenge() > 1) meldung("🔥 " + streakLaenge() + " Tage in Folge!");
   rahmen.classList.add(richtig ? "blitzRichtig" : "blitzFalsch");
   setTimeout(() => rahmen.classList.remove("blitzRichtig", "blitzFalsch"), 500);
