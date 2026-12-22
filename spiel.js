@@ -34,7 +34,7 @@ function tafel(text, knopf) {
 }
 function frageWeg() { $("spielFrage").classList.add("versteckt"); }
 function neu() {
-  s = { bahn: 1, x: 1, sprung: 0, dinge: [], ebene: 0, frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 9 + Math.random() * 4, frage: null, muenzen: 0, meter: 0 };
+  s = { bahn: 1, x: 1, sprung: 0, dinge: [], ebene: 0, fall: false, fx: [], frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 9 + Math.random() * 4, frage: null, muenzen: 0, meter: 0 };
   frageWeg(); hud();
 }
 // Die Spur s.frei bleibt ohne Zug, damit es immer einen Weg gibt.
@@ -50,6 +50,7 @@ function reihe() {
   }
   if (Math.random() < 0.4 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "huerde", bahn: s.frei, z: SPAWN });
   else for (let i = 0; i < 3; i++) s.dinge.push({ art: "muenze", bahn: s.frei, z: SPAWN + i * 0.07, h: 0 });
+  s.belegt[s.frei] = Math.max(s.belegt[s.frei], 0.3);
 }
 function frageStarten() {
   let l = wortliste();
@@ -92,7 +93,9 @@ function schritt(dt) {
   s.meter += dt * tempo * 20;
   $("hudMeter").textContent = Math.floor(s.meter) + " m";
   s.x += (s.bahn - s.x) * Math.min(1, dt * 16);
-  s.sprung = Math.max(0, s.sprung - dt);
+  s.sprung = Math.max(0, s.sprung - dt * (s.fall ? 4 : 1));
+  if (!s.sprung) s.fall = false;
+  s.fx = s.fx.filter(f => (f.t += dt) < 0.55);
   if (s.frage) {
     s.frage.alter += dt; s.frage.z -= dt * TOR / s.frage.dauer;
     if (s.frage.z <= 0) { werten(s.bahn === s.frage.richtig); if (!s) return; }
@@ -114,7 +117,7 @@ function schritt(dt) {
         boden = 1;
       }
     } else if (d.z <= 0.03 && d.z > -0.08 && !d.weg) {
-      if (d.art === "muenze") { if ((s.ebene > 0.5) === (d.h === 1)) { d.weg = true; sammeln(1); } }
+      if (d.art === "muenze") { if ((s.ebene > 0.5) === (d.h === 1)) { d.weg = true; sammeln(1); const q = punkt(d.bahn, d.z); s.fx.push({ x: q.x, y: q.y - (30 + (d.h || 0) * HOCH) * q.p, t: 0 }); } }
       else if (ef < 45) { ende("Über die Hürde gestolpert."); return; }
     }
   }
@@ -134,7 +137,7 @@ const blende = z => Math.max(0, Math.min(1, (SPAWN - z) / 0.8));
 function kulisse() {
   const hz = H * 0.3, himmel = c.createLinearGradient(0, 0, 0, hz);
   himmel.addColorStop(0, "#4a90d9"); himmel.addColorStop(1, "#ffd9a0");
-  c.fillStyle = himmel; c.fillRect(0, 0, W, hz);
+  c.fillStyle = himmel; c.fillRect(0, -120, W, hz + 120);
   kreis(W * 0.8, hz * 0.55, 22, "#fff3c4");
   for (let i = 0; i < 9; i++) block(i * W / 8, hz, W / 10, 18 + (i * 37) % 40, "#b9856b", 2);
   c.fillStyle = "#c9a875"; c.fillRect(0, hz, W, H - hz);
@@ -167,10 +170,13 @@ function zug(d) {
   block(q.x, q.y, w, HOCH * q.p, front, 8 * q.p);
   block(q.x, q.y - 85 * q.p, w * 0.75, 50 * q.p, "#cfe8f5", 6 * q.p);
   for (const x of [-0.3, 0.3]) kreis(q.x + x * w, q.y - 30 * q.p, 7 * q.p, "#ffe9a0");
-  if (d.rampe && d.z > -0.1) {
-    const n = d.z - RAMPE;
-    flaeche("#d9a441", ecke(l, d.z, HOCH), ecke(r, d.z, HOCH), ecke(r, n, 0), ecke(l, n, 0));
-    for (let t = 0.2; t < 1; t += 0.2) flaeche("#8a5f1c", ecke(l, n + t * RAMPE, t * HOCH), ecke(r, n + t * RAMPE, t * HOCH), ecke(r, n + t * RAMPE, t * HOCH - 5), ecke(l, n + t * RAMPE, t * HOCH - 5));
+  if (d.rampe && d.z > -0.25) {
+    const n = d.z - RAMPE, nz = Math.max(n, -0.25), hn = HOCH * (nz - n) / RAMPE;
+    flaeche("#d9a441", ecke(l, d.z, HOCH), ecke(r, d.z, HOCH), ecke(r, nz, hn), ecke(l, nz, hn));
+    for (let t = 0.2; t < 1; t += 0.2) {
+      const zz = n + t * RAMPE; if (zz < -0.25) continue;
+      flaeche("#8a5f1c", ecke(l, zz, t * HOCH), ecke(r, zz, t * HOCH), ecke(r, zz, t * HOCH - 5), ecke(l, zz, t * HOCH - 5));
+    }
   }
 }
 function muenze(d) {
@@ -208,9 +214,21 @@ function laeufer() {
   kreis(q.x, y - 75, 15, "#e8b890"); kreis(q.x, y - 78, 13, "#5a3a22");
   c.strokeStyle = "#6fae3c"; c.lineWidth = 4; c.beginPath(); c.arc(q.x, y - 77, 13, 3.4, 6); c.stroke();
 }
+function funken() {
+  for (const f of s.fx) {
+    const k = f.t / 0.55, y = f.y - 40 * k;
+    c.globalAlpha = 1 - k;
+    for (let i = 0; i < 6; i++) { const w = i * 1.05; kreis(f.x + Math.cos(w) * 34 * k, y + Math.sin(w) * 34 * k, 3.5 * (1 - k) + 1, "#ffd84d"); }
+    c.fillStyle = "#fff6c2"; c.font = "700 16px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText("+1", f.x, y - 16 - 10 * k);
+  }
+  c.globalAlpha = 1;
+}
 function zeichnen() {
+  c.save();
+  if (s) c.translate(0, s.ebene * 50); // Kamera hebt sich mit dem Läufer
   kulisse();
-  if (!s) return;
+  if (!s) { c.restore(); return; }
   const mitte = d => Math.abs(d.bahn - 1), tief = d => d.art === "zug" ? d.z + d.len : d.z;
   for (const d of [...s.dinge].sort((a, b) => tief(b) - tief(a) || mitte(b) - mitte(a))) {
     c.globalAlpha = blende(d.z);
@@ -220,7 +238,8 @@ function zeichnen() {
   }
   c.globalAlpha = 1;
   if (s.frage) tor();
-  laeufer();
+  laeufer(); funken();
+  c.restore();
 }
 function lauf(t) {
   const dt = Math.min(0.05, (t - letzte) / 1000 || 0); letzte = t;
@@ -241,7 +260,8 @@ window.spielZeigen = () => {
 };
 function steuern(richtung) {
   if (!s || raf === null) return;
-  if (richtung === "hoch") { if (s.sprung <= 0.05) s.sprung = SPD; }
+  if (richtung === "hoch") { if (s.sprung <= 0.05) { s.sprung = SPD; s.fall = false; } }
+  else if (richtung === "runter") { if (s.sprung > 0) s.fall = true; }
   else s.bahn = Math.max(0, Math.min(2, s.bahn + (richtung === "links" ? -1 : 1)));
 }
 let a = null;
@@ -251,10 +271,10 @@ feld.addEventListener("pointermove", e => {
   if (!a) return;
   const dx = e.clientX - a.x, dy = e.clientY - a.y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
-  if (Math.abs(dx) > Math.abs(dy)) steuern(dx < 0 ? "links" : "rechts"); else if (dy < 0) steuern("hoch");
+  if (Math.abs(dx) > Math.abs(dy)) steuern(dx < 0 ? "links" : "rechts"); else steuern(dy < 0 ? "hoch" : "runter");
   a = null;
 });
-document.addEventListener("keydown", e => { const r = { ArrowLeft: "links", ArrowRight: "rechts", ArrowUp: "hoch" }[e.key]; if (r) steuern(r); });
+document.addEventListener("keydown", e => { const r = { ArrowLeft: "links", ArrowRight: "rechts", ArrowUp: "hoch", ArrowDown: "runter" }[e.key]; if (r) steuern(r); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) spielPause(); });
 $("spielStart").onclick = start;
 $("tabSpiel").onclick = () => { ansicht("Spiel"); spielZeigen(); };
