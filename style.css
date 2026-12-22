@@ -143,3 +143,5 @@
   .werte b { display: block; font-size: 1.7rem; }
   #endeRekord { font-weight: 700; color: #ffd24a; }
   #spielStart { font-weight: 700; padding: 14px 28px; }
+  #spielListe { white-space: pre-line; font-size: 0.8rem; opacity: 0.85; line-height: 1.5; }
+  #spielTafel { overflow-y: auto; }

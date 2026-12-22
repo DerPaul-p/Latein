@@ -1,75 +1,89 @@
-// Latein-Lauf: Endless-Runner mit Vokabeltoren. Nutzt Wörter und Lernstand aus app.js.
+// Latein-Lauf: Endless-Runner mit Vokabeltoren. Nutzt Wörter aus app.js, aber nicht Statistik/Streak.
 (() => {
 const $ = id => document.getElementById(id);
 const cv = $("spielCanvas"), c = cv.getContext("2d");
+const HOCH = 150, RAMPE = 0.22, SPAWN = 2.4, TOR = 0.4, SPH = 110, SPD = 0.8, BALKEN = 230;
 let s = null, raf = null, letzte = 0, W = 0, H = 0;
-let muenzen = +localStorage.getItem("lateinMuenzen") || 0;
-let rekord = +localStorage.getItem("lateinLaufRekord") || 0;
+const lade = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch (e) { return f; } };
+let muenzen = lade("lateinMuenzen", 0), rekord = lade("lateinLaufRekord", 0);
+let liste = lade("lateinLaufListe", []), stat = lade("lateinLaufStat", { r: 0, f: 0 });
+const speicher = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const zufall = a => a[Math.floor(Math.random() * a.length)];
 const mischen = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sprungH = () => s.sprung > 0 ? Math.sin(Math.PI * s.sprung / SPD) * SPH : 0;
 
+// Wortart aus der Schreibweise ableiten: N Substantiv, V Verb, A Adjektiv, S Sonstiges
+function art(p) {
+  const l = p[0];
+  if (/\b[mfn]\.(\/[mfn]\.)?\s*$/.test(l)) return "N";
+  if (/^(se\s)?[a-z]+(are|ere|ire|ari|eri|iri|ferre|esse|velle|nolle)\b/i.test(l) || /,\s*\w+o,\s*\w+/.test(l)) return "V";
+  if (/,\s*-/.test(l)) return "A";
+  return "S";
+}
 function hud() {
   $("hudMuenzen").textContent = s ? s.muenzen : 0;
   $("hudMeter").textContent = (s ? Math.floor(s.meter) : 0) + " m";
-  $("spielStand").textContent = "Münzen gesamt: " + muenzen + " · Rekord: " + rekord + " m";
+  $("spielStand").textContent = "Münzen gesamt: " + muenzen + " · Rekord: " + rekord + " m · Fragen: " + stat.r + " richtig, " + stat.f + " falsch";
+}
+function bestenliste() {
+  $("spielListe").textContent = liste.length ? "Bestenliste\n" + liste.map((e, i) => (i + 1) + ". " + e.m + " m · " + e.k + " Münzen · " + e.d).join("\n") : "";
 }
 function tafel(text, knopf) {
   $("spielText").textContent = text; $("spielStart").textContent = knopf;
-  $("spielTafel").classList.remove("versteckt", "tot"); $("spielErgebnis").classList.add("versteckt");
+  $("spielTafel").classList.remove("versteckt", "tot"); $("spielErgebnis").classList.add("versteckt"); bestenliste();
 }
 function frageWeg() { $("spielFrage").classList.add("versteckt"); }
-
 function neu() {
-  s = { bahn: 1, x: 1, sprung: 0, dinge: [], ebene: 0, frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 10 + Math.random() * 5, frage: null, muenzen: 0, meter: 0 };
+  s = { bahn: 1, x: 1, sprung: 0, dinge: [], ebene: 0, frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 9 + Math.random() * 4, frage: null, muenzen: 0, meter: 0 };
   frageWeg(); hud();
 }
-// Die Spur s.frei bleibt immer ohne Zug, damit es stets einen Weg gibt.
+// Die Spur s.frei bleibt ohne Zug, damit es immer einen Weg gibt.
 function reihe() {
   const nachbar = zufall([0, 1, 2].filter(b => Math.abs(b - s.frei) === 1));
   if (Math.random() < 0.3 && s.belegt[nachbar] <= 0) { s.belegt[s.frei] = 0.5; s.frei = nachbar; }
   const offen = [0, 1, 2].filter(b => b !== s.frei && s.belegt[b] <= 0);
   if (offen.length && Math.random() < 0.75) {
     const bahn = zufall(offen), len = 0.5 + Math.random() * 0.7, rampe = Math.random() < 0.45;
-    s.dinge.push({ art: "zug", bahn, z: 1.2, len, rampe, farbe: zufall([0, 1, 2]) });
-    if (rampe) for (let z = 0.1; z < len; z += 0.12) s.dinge.push({ art: "muenze", bahn, z: 1.2 + z, h: 1 });
+    s.dinge.push({ art: "zug", bahn, z: SPAWN, len, rampe, farbe: zufall([0, 1, 2]) });
+    if (rampe) for (let z = 0.1; z < len; z += 0.12) s.dinge.push({ art: "muenze", bahn, z: SPAWN + z, h: 1 });
     s.belegt[bahn] = len + 0.45;
   }
-  if (Math.random() < 0.4 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "huerde", bahn: s.frei, z: 1.2 });
-  else for (let i = 0; i < 3; i++) s.dinge.push({ art: "muenze", bahn: s.frei, z: 1.2 + i * 0.07, h: 0 });
+  if (Math.random() < 0.4 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "huerde", bahn: s.frei, z: SPAWN });
+  else for (let i = 0; i < 3; i++) s.dinge.push({ art: "muenze", bahn: s.frei, z: SPAWN + i * 0.07, h: 0 });
 }
 function frageStarten() {
-  let liste = wortliste();
-  if (!liste.length) liste = alleWoerter();
-  if (!liste.length) { s.frageIn = 10; return; }
-  let r = Math.random() * liste.reduce((a, p) => a + gewicht(p), 0);
-  const wort = liste.find(p => (r -= gewicht(p)) <= 0) || liste[0];
-  const falsche = mischen([...new Set(alleWoerter().map(p => p[1]).filter(d => d !== wort[1]))]).slice(0, 2);
+  let l = wortliste();
+  if (!l.length) l = alleWoerter();
+  if (!l.length) { s.frageIn = 10; return; }
+  let r = Math.random() * l.reduce((a, p) => a + gewicht(p), 0);
+  const wort = l.find(p => (r -= gewicht(p)) <= 0) || l[0], a = art(wort);
+  const alle = alleWoerter().filter(p => p[1] !== wort[1]);
+  const gleich = [...new Set(alle.filter(p => art(p) === a).map(p => p[1]))];
+  const rest = [...new Set(alle.map(p => p[1]))].filter(t => !gleich.includes(t));
+  const falsche = mischen(gleich).concat(mischen(rest)).slice(0, 2);
   const wahl = mischen([wort[1], ...falsche]);
-  s.frage = { wort, richtig: wahl.indexOf(wort[1]), z: 1, dauer: Math.max(3.5, 6 - s.zeit / 60) };
+  s.frage = { wort, wahl, richtig: wahl.indexOf(wort[1]), z: TOR, alter: 0, dauer: Math.max(3.5, 6 - s.zeit / 60) };
   $("spielWort").textContent = wort[0];
-  s.frage.wahl = wahl;
   $("spielFrage").classList.remove("versteckt");
 }
 function werten(richtig) {
-  const wort = s.frage.wort, e = eintrag(wort);
-  if (richtig) { e.r++; e.s = Math.min(3, e.s + 1); } else { e.f++; e.s = 0; }
-  logEintrag(wort[0], richtig);
-  const neuerTag = tagVermerken();
-  speichern(); streakAnzeigen(neuerTag); stand();
+  const wort = s.frage.wort;
+  richtig ? stat.r++ : stat.f++; speicher("lateinLaufStat", stat);
   s.frage = null; frageWeg();
-  s.frageIn = 10 + Math.random() * 5; s.naechste = 1;
+  s.frageIn = 9 + Math.random() * 4; s.naechste = 1;
   if (richtig) { sammeln(10); meldung("Richtig! +10 Münzen"); }
   else ende("Falsche Bahn.\n" + wort[0] + " = " + wort[1]);
 }
-function sammeln(n) { s.muenzen += n; muenzen += n; localStorage.setItem("lateinMuenzen", muenzen); hud(); }
+function sammeln(n) { s.muenzen += n; muenzen += n; speicher("lateinMuenzen", muenzen); hud(); }
 function ende(text) {
-  const m = Math.floor(s.meter), punkte = s.muenzen;
-  const neuerRekord = m > rekord;
-  if (neuerRekord) { rekord = m; localStorage.setItem("lateinLaufRekord", m); }
-  stopp(); frageWeg(); hud(); s = null;
+  const m = Math.floor(s.meter), k = s.muenzen, neuerRekord = m > rekord;
+  if (neuerRekord) { rekord = m; speicher("lateinLaufRekord", m); }
+  liste.push({ m, k, d: new Date().toLocaleDateString("de-DE", { day: "numeric", month: "numeric" }) });
+  liste = liste.sort((a, b) => b.m - a.m).slice(0, 5); speicher("lateinLaufListe", liste);
+  stopp(); frageWeg(); s = null; hud();
   tafel(text, "Nochmal laufen");
   $("spielTafel").classList.add("tot"); $("spielErgebnis").classList.remove("versteckt");
-  $("endeMeter").textContent = m + " m"; $("endeMuenzen").textContent = punkte;
+  $("endeMeter").textContent = m + " m"; $("endeMuenzen").textContent = k;
   $("endeRekord").textContent = neuerRekord ? "🏆 Neuer Rekord!" : "Rekord: " + rekord + " m";
 }
 function schritt(dt) {
@@ -80,15 +94,15 @@ function schritt(dt) {
   s.x += (s.bahn - s.x) * Math.min(1, dt * 16);
   s.sprung = Math.max(0, s.sprung - dt);
   if (s.frage) {
-    s.frage.z -= dt / s.frage.dauer;
-    if (s.frage.z <= 0) werten(s.bahn === s.frage.richtig);
-    if (!s) return;
+    s.frage.alter += dt; s.frage.z -= dt * TOR / s.frage.dauer;
+    if (s.frage.z <= 0) { werten(s.bahn === s.frage.richtig); if (!s) return; }
   } else {
     s.frageIn -= dt; s.naechste -= dt;
     if (s.frageIn <= 0) { if (!s.dinge.length) frageStarten(); }
     else if (s.naechste <= 0) { reihe(); s.naechste = 0.6 / tempo; }
   }
   s.belegt = s.belegt.map(v => v - dt * tempo);
+  const ef = s.ebene * HOCH + sprungH();
   let boden = 0;
   for (const d of s.dinge) {
     d.z -= dt * tempo;
@@ -96,29 +110,29 @@ function schritt(dt) {
     if (d.art === "zug") {
       if (d.rampe && d.z > 0 && d.z <= RAMPE) boden = Math.max(boden, 1 - d.z / RAMPE);
       else if (d.z <= 0 && d.z + d.len > 0) {
-        if (s.ebene < 0.6) { ende("Gegen den Zug gelaufen."); return; }
+        if (ef < 0.8 * HOCH) { ende("Gegen den Zug gelaufen."); return; }
         boden = 1;
       }
     } else if (d.z <= 0.03 && d.z > -0.08 && !d.weg) {
       if (d.art === "muenze") { if ((s.ebene > 0.5) === (d.h === 1)) { d.weg = true; sammeln(1); } }
-      else if (s.sprung === 0 && s.ebene < 0.5) { ende("Über die Hürde gestolpert."); return; }
+      else if (ef < 45) { ende("Über die Hürde gestolpert."); return; }
     }
   }
-  s.ebene = boden >= s.ebene ? boden : Math.max(boden, s.ebene - dt * 5);
-  s.dinge = s.dinge.filter(d => d.z + (d.len || 0) > -0.15 && !d.weg);
+  s.ebene = boden >= s.ebene ? boden : Math.max(boden, s.ebene - dt * 4);
+  s.dinge = s.dinge.filter(d => d.z + (d.len || 0) > -0.25 && !d.weg);
 }
 // Perspektive: z = 1 ist weit weg, z = 0 beim Läufer
 function punkt(bahn, z) {
-  const p = 1 / (1 + 3 * Math.max(z, -0.15));
+  const p = 1 / (1 + 3 * Math.max(z, -0.25));
   return { x: W / 2 + (bahn - 1) * W * 0.31 * p, y: H * 0.3 + H * 0.56 * p, p };
 }
 function ecke(bahn, z, h) { const q = punkt(bahn, z); return [q.x, q.y - h * q.p]; }
 function flaeche(farbe, ...pkt) { c.fillStyle = farbe; c.beginPath(); pkt.forEach(p => c.lineTo(...p)); c.fill(); }
 function block(x, y, w, h, farbe, r = 4) { c.fillStyle = farbe; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, r); c.fill(); }
 function kreis(x, y, r, farbe) { c.fillStyle = farbe; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-const HOCH = 95, RAMPE = 0.2;
+const blende = z => Math.max(0, Math.min(1, (SPAWN - z) / 0.8));
 function kulisse() {
-  const hz = H * 0.34, himmel = c.createLinearGradient(0, 0, 0, hz);
+  const hz = H * 0.3, himmel = c.createLinearGradient(0, 0, 0, hz);
   himmel.addColorStop(0, "#4a90d9"); himmel.addColorStop(1, "#ffd9a0");
   c.fillStyle = himmel; c.fillRect(0, 0, W, hz);
   kreis(W * 0.8, hz * 0.55, 22, "#fff3c4");
@@ -126,63 +140,68 @@ function kulisse() {
   c.fillStyle = "#c9a875"; c.fillRect(0, hz, W, H - hz);
   const lauf = s ? (s.meter / 20) % 0.2 : 0;
   for (let b = 0; b < 3; b++) {
-    flaeche("#8d7c66", ecke(b - 0.42, 2, 0), ecke(b + 0.42, 2, 0), ecke(b + 0.42, -0.15, 0), ecke(b - 0.42, -0.15, 0));
-    for (let z = 1.8 - lauf; z > -0.15; z -= 0.2) flaeche("#5d4a36", ecke(b - 0.36, z, 0), ecke(b + 0.36, z, 0), ecke(b + 0.36, z - 0.05, 0), ecke(b - 0.36, z - 0.05, 0));
-    for (const r of [-0.22, 0.22]) flaeche("#e8e8ee", ecke(b + r - 0.02, 2, 2), ecke(b + r + 0.02, 2, 2), ecke(b + r + 0.02, -0.15, 2), ecke(b + r - 0.02, -0.15, 2));
+    flaeche("#8d7c66", ecke(b - 0.42, 3, 0), ecke(b + 0.42, 3, 0), ecke(b + 0.42, -0.25, 0), ecke(b - 0.42, -0.25, 0));
+    for (let z = 2.8 - lauf; z > -0.25; z -= 0.2) flaeche("#5d4a36", ecke(b - 0.36, z, 0), ecke(b + 0.36, z, 0), ecke(b + 0.36, z - 0.05, 0), ecke(b - 0.36, z - 0.05, 0));
+    for (const r of [-0.22, 0.22]) flaeche("#e8e8ee", ecke(b + r - 0.02, 3, 2), ecke(b + r + 0.02, 3, 2), ecke(b + r + 0.02, -0.25, 2), ecke(b + r - 0.02, -0.25, 2));
   }
-  // römische Säulen am Rand
-  for (let z = 1.8 - (s ? (s.meter / 20) % 0.45 : 0); z > -0.1; z -= 0.45) for (const b of [-0.95, 2.95]) {
-    const q = punkt(b, z);
-    block(q.x, q.y, 26 * q.p, 170 * q.p, "#f1e8d8");
-    block(q.x, q.y - 170 * q.p, 44 * q.p, 14 * q.p, "#d8cbb2");
+  for (let z = 2.7 - (s ? (s.meter / 20) % 0.45 : 0); z > -0.2; z -= 0.45) for (const b of [-0.95, 2.95]) {
+    const q = punkt(b, z); c.globalAlpha = blende(z);
+    block(q.x, q.y, 26 * q.p, 170 * q.p, "#f1e8d8"); block(q.x, q.y - 170 * q.p, 44 * q.p, 14 * q.p, "#d8cbb2");
   }
+  c.globalAlpha = 1;
 }
 function zug(d) {
-  const v = Math.max(d.z, -0.15), h = d.z + d.len, l = d.bahn - 0.4, r = d.bahn + 0.4;
+  const v = Math.max(d.z, -0.25), h = d.z + d.len, l = d.bahn - 0.4, r = d.bahn + 0.4;
   const [front, seite, dach] = [["#d64541", "#9e2f2c", "#ee7b6f"], ["#2f7fc1", "#1f5785", "#69aee3"], ["#3f9b63", "#2b6b44", "#72c492"]][d.farbe];
   if (d.bahn !== 1) {
     const k = d.bahn === 0 ? r : l;
     flaeche(seite, ecke(k, h, 0), ecke(k, h, HOCH), ecke(k, v, HOCH), ecke(k, v, 0));
-    for (let z = v + 0.08; z < h - 0.1; z += 0.2) flaeche("#cfe8f5", ecke(k, z, 45), ecke(k, z, 75), ecke(k, z + 0.11, 75), ecke(k, z + 0.11, 45));
+    for (let z = d.z + 0.1; z < h - 0.12; z += 0.2) { // Fenster fest am Zug
+      if (z + 0.11 < -0.25) continue;
+      const a = Math.max(z, -0.25);
+      flaeche("#cfe8f5", ecke(k, a, 75), ecke(k, a, 115), ecke(k, z + 0.11, 115), ecke(k, z + 0.11, 75));
+    }
   }
   flaeche(dach, ecke(l, h, HOCH), ecke(r, h, HOCH), ecke(r, v, HOCH), ecke(l, v, HOCH));
-  if (d.z > -0.15) {
-    const q = punkt(d.bahn, d.z), w = W * 0.248 * q.p;
-    block(q.x, q.y, w, HOCH * q.p, front, 8 * q.p);
-    block(q.x, q.y - 48 * q.p, w * 0.75, 34 * q.p, "#cfe8f5", 6 * q.p);
-    for (const x of [-0.3, 0.3]) kreis(q.x + x * w, q.y - 24 * q.p, 6 * q.p, "#ffe9a0");
-  }
+  const q = punkt(d.bahn, d.z), w = W * 0.248 * q.p;
+  block(q.x, q.y, w, HOCH * q.p, front, 8 * q.p);
+  block(q.x, q.y - 85 * q.p, w * 0.75, 50 * q.p, "#cfe8f5", 6 * q.p);
+  for (const x of [-0.3, 0.3]) kreis(q.x + x * w, q.y - 30 * q.p, 7 * q.p, "#ffe9a0");
   if (d.rampe && d.z > -0.1) {
     const n = d.z - RAMPE;
     flaeche("#d9a441", ecke(l, d.z, HOCH), ecke(r, d.z, HOCH), ecke(r, n, 0), ecke(l, n, 0));
-    for (let t = 0.2; t < 1; t += 0.2) flaeche("#8a5f1c", ecke(l, n + t * RAMPE, t * HOCH), ecke(r, n + t * RAMPE, t * HOCH), ecke(r, n + t * RAMPE, t * HOCH - 4), ecke(l, n + t * RAMPE, t * HOCH - 4));
+    for (let t = 0.2; t < 1; t += 0.2) flaeche("#8a5f1c", ecke(l, n + t * RAMPE, t * HOCH), ecke(r, n + t * RAMPE, t * HOCH), ecke(r, n + t * RAMPE, t * HOCH - 5), ecke(l, n + t * RAMPE, t * HOCH - 5));
   }
 }
-function schild(text, x, y, w, farbe) {
-  block(x, y + 72, w, 72, farbe, 10); block(x, y + 68, w - 8, 64, "#fff", 7);
-  c.fillStyle = "#1f2a24"; c.font = "600 13px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
-  const zeilen = [""];
-  for (let wort of text.split(" ")) {
-    const probe = (zeilen.at(-1) + " " + wort).trim();
-    if (c.measureText(probe).width <= w - 12) zeilen[zeilen.length - 1] = probe; else zeilen.push(wort);
-  }
-  const n = zeilen.filter(Boolean).slice(0, 4);
-  n.forEach((t, i) => c.fillText(t, x, y + 36 + (i - (n.length - 1) / 2) * 15, w - 12));
+function muenze(d) {
+  const q = punkt(d.bahn, d.z), y = q.y - (30 + (d.h || 0) * HOCH) * q.p, r = 19 * q.p;
+  const dreh = Math.abs(Math.cos(s.zeit * 5 + d.bahn * 2 + d.z * 6));
+  c.fillStyle = "#d99a00"; c.beginPath(); c.ellipse(q.x, y, r * dreh + 1.5, r, 0, 0, 7); c.fill();
+  c.fillStyle = "#ffd84d"; c.beginPath(); c.ellipse(q.x, y, (r * 0.7) * dreh + 1, r * 0.7, 0, 0, 7); c.fill();
 }
 function tor() {
-  const z = s.frage.z, y = H * 0.19 + (1 - z) * H * 0.2, w = (W - 16) / 3;
-  const farben = ["#3f7fc1", "#8a5cc2", "#d98a2b"];
+  const f = s.frage, z = f.z, farben = ["#3f7fc1", "#8a5cc2", "#d98a2b"];
+  c.globalAlpha = Math.min(1, f.alter / 0.5); c.strokeStyle = "#6b4a2f"; c.lineCap = "round";
   for (let b = 0; b < 4; b++) {
-    const q = punkt(b - 0.5, z);
-    c.strokeStyle = "#6b4a2f"; c.lineWidth = 3 + 6 * q.p;
-    c.beginPath(); c.moveTo(8 + b * w, y + 70); c.lineTo(q.x, q.y); c.stroke();
+    const q = punkt(b - 0.5, z); c.lineWidth = 3 + 6 * q.p;
+    c.beginPath(); c.moveTo(...ecke(b - 0.5, z, 0)); c.lineTo(...ecke(b - 0.5, z, BALKEN)); c.stroke();
   }
-  s.frage.wahl.forEach((t, b) => schild(t, 8 + w * (b + 0.5), y, w - 4, farben[b]));
+  const p0 = punkt(1, z).p; c.lineWidth = 6 + 10 * p0;
+  c.beginPath(); c.moveTo(...ecke(-0.5, z, BALKEN)); c.lineTo(...ecke(2.5, z, BALKEN)); c.stroke();
+  f.wahl.forEach((t, b) => {
+    const [x, y] = ecke(b, z, BALKEN), w = W * 0.31 * p0 * 0.94, hs = w * 0.72, fs = Math.max(9, Math.min(14, w * 0.14));
+    block(x, y + hs + 4, w, hs, farben[b], 8); block(x, y + hs, w - 6, hs - 6, "#fff", 6);
+    c.fillStyle = "#1f2a24"; c.font = "600 " + fs + "px system-ui"; c.textAlign = "center"; c.textBaseline = "middle";
+    const zeilen = [""];
+    for (const wort of t.split(" ")) { const pr = (zeilen.at(-1) + " " + wort).trim(); if (c.measureText(pr).width <= w - 10) zeilen[zeilen.length - 1] = pr; else zeilen.push(wort); }
+    const n = zeilen.filter(Boolean).slice(0, 4);
+    n.forEach((l, i) => c.fillText(l, x, y + hs * 0.5 + 3 + (i - (n.length - 1) / 2) * (fs + 2), w - 8));
+  });
+  c.globalAlpha = 1;
 }
 function laeufer() {
-  const q = punkt(s.x, 0), y = q.y - s.ebene * HOCH - Math.sin(Math.PI * s.sprung / 0.7) * 70;
-  const bein = Math.sin(s.zeit * 16) * 8;
-  c.fillStyle = "#0004"; c.beginPath(); c.ellipse(q.x, q.y - s.ebene * HOCH, 22, 6, 0, 0, 7); c.fill();
+  const q = punkt(s.x, 0), basis = q.y - s.ebene * HOCH, y = basis - sprungH(), bein = Math.sin(s.zeit * 16) * 8 * (s.sprung > 0 ? 0.3 : 1);
+  c.fillStyle = "#0004"; c.beginPath(); c.ellipse(q.x, basis, 22, 6, 0, 0, 7); c.fill();
   for (const i of [-1, 1]) { block(q.x + i * 9, y + i * bein / 2, 11, 26, "#e8b890", 5); block(q.x + i * 9, y + i * bein / 2, 13, 8, "#6b4a2f", 3); }
   block(q.x, y - 20, 36, 42, "#f4efe4", 10);
   flaeche("#b32626", [q.x - 16, y - 58], [q.x + 16, y - 58], [q.x + 24 + bein / 2, y - 18], [q.x - 24 + bein / 2, y - 18]);
@@ -192,13 +211,14 @@ function laeufer() {
 function zeichnen() {
   kulisse();
   if (!s) return;
-  const mitte = d => Math.abs(d.bahn - 1);
-  for (const d of [...s.dinge].sort((a, b) => b.z - a.z || mitte(b) - mitte(a))) {
-    if (d.art === "zug") { zug(d); continue; }
-    const q = punkt(d.bahn, d.z), w = W * 0.24 * q.p;
-    if (d.art === "muenze") { const y = q.y - (24 + (d.h || 0) * HOCH) * q.p; kreis(q.x, y, 13 * q.p, "#d99a00"); kreis(q.x, y, 9 * q.p, "#ffd84d"); }
-    else { block(q.x, q.y, w, 34 * q.p, "#fff"); for (const i of [-0.3, 0.1]) block(q.x + i * w + w * 0.1, q.y, w * 0.2, 34 * q.p, "#c0392b", 1); }
+  const mitte = d => Math.abs(d.bahn - 1), tief = d => d.art === "zug" ? d.z + d.len : d.z;
+  for (const d of [...s.dinge].sort((a, b) => tief(b) - tief(a) || mitte(b) - mitte(a))) {
+    c.globalAlpha = blende(d.z);
+    if (d.art === "zug") zug(d);
+    else if (d.art === "muenze") muenze(d);
+    else { const q = punkt(d.bahn, d.z), w = W * 0.24 * q.p; block(q.x, q.y, w, 36 * q.p, "#fff"); block(q.x + w * 0.2, q.y, w * 0.25, 36 * q.p, "#c0392b", 1); block(q.x - w * 0.3, q.y, w * 0.25, 36 * q.p, "#c0392b", 1); }
   }
+  c.globalAlpha = 1;
   if (s.frage) tor();
   laeufer();
 }
@@ -217,11 +237,11 @@ window.spielPause = () => { if (raf === null) return; stopp(); tafel("Pause", "W
 window.spielZeigen = () => {
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  hud(); zeichnen();
+  hud(); bestenliste(); zeichnen();
 };
 function steuern(richtung) {
   if (!s || raf === null) return;
-  if (richtung === "hoch") { if (s.sprung === 0) s.sprung = 0.7; }
+  if (richtung === "hoch") { if (s.sprung <= 0.05) s.sprung = SPD; }
   else s.bahn = Math.max(0, Math.min(2, s.bahn + (richtung === "links" ? -1 : 1)));
 }
 let a = null;
