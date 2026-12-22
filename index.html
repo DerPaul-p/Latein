@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Latein-Vokabeltrainer Abi 2027</title>
-<link rel="stylesheet" href="style.css?v=4.6">
+<link rel="stylesheet" href="style.css?v=4.7">
 <script>try { if (JSON.parse(localStorage.getItem("lateinEinst") || "{}").dunkel) document.documentElement.classList.add("dunkel"); } catch (e) {}</script>
 </head>
 <body>
@@ -63,6 +63,7 @@
     <div id="spielStand"></div>
     <div id="spielFeld">
       <canvas id="spielCanvas"></canvas>
+      <button id="spielVoll" aria-label="Vollbild">⛶</button>
       <div class="hud"><span><i class="muenze"></i><b id="hudMuenzen">0</b></span><span><b id="hudMeter">0 m</b></span></div>
       <div id="spielFrage" class="versteckt"><div id="spielWort"></div></div>
       <div id="spielTafel"><div id="spielText">Latein-Lauf
@@ -140,7 +141,7 @@ Wische links und rechts zum Bahnwechsel, nach oben zum Springen.</div><div id="s
 var DATEN = {};
 </script>
 <script src="wortlisten.js"></script>
-<script src="app.js?v=4.6"></script>
-<script src="spiel.js?v=4.6"></script>
+<script src="app.js?v=4.7"></script>
+<script src="spiel.js?v=4.7"></script>
 </body>
 </html>

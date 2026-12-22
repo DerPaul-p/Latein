@@ -145,3 +145,7 @@
   #spielStart { font-weight: 700; padding: 14px 28px; }
   #spielListe { white-space: pre-line; font-size: 0.8rem; opacity: 0.85; line-height: 1.5; }
   #spielTafel { overflow-y: auto; }
+  #spielFeld.voll { position: fixed; inset: 0; height: auto; border-radius: 0; z-index: 1000; }
+  #spielFeld.voll .hud { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); }
+  #spielFeld.voll #spielFrage { top: calc(54px + env(safe-area-inset-top)); }
+  #spielVoll { position: absolute; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 5; background: #0009; color: #fff; border: 0; border-radius: 12px; padding: 6px 11px; font-size: 1.15rem; }

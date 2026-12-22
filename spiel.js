@@ -10,7 +10,8 @@ let liste = lade("lateinLaufListe", []), stat = lade("lateinLaufStat", { r: 0, f
 const speicher = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const zufall = a => a[Math.floor(Math.random() * a.length)];
 const mischen = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const sprungH = () => s.sprung > 0 ? Math.sin(Math.PI * s.sprung / SPD) * SPH : 0;
+const G = 1500;
+function springen() { s.vy = Math.sqrt(2 * G * SPH); s.boden = false; s.koy = 0; s.puffer = 0; s.fall = false; }
 
 // Wortart aus der Schreibweise ableiten: N Substantiv, V Verb, A Adjektiv, S Sonstiges
 function art(p) {
@@ -34,7 +35,7 @@ function tafel(text, knopf) {
 }
 function frageWeg() { $("spielFrage").classList.add("versteckt"); }
 function neu() {
-  s = { bahn: 1, x: 1, sprung: 0, dinge: [], ebene: 0, fall: false, fx: [], frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 9 + Math.random() * 4, frage: null, muenzen: 0, meter: 0 };
+  s = { bahn: 1, x: 1, dinge: [], y: 0, vy: 0, stuetz: 0, boden: true, koy: 0, puffer: 0, cam: 0, fall: false, fx: [], frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 9 + Math.random() * 4, frage: null, muenzen: 0, meter: 0 };
   frageWeg(); hud();
 }
 // Die Spur s.frei bleibt ohne Zug, damit es immer einen Weg gibt.
@@ -93,8 +94,6 @@ function schritt(dt) {
   s.meter += dt * tempo * 20;
   $("hudMeter").textContent = Math.floor(s.meter) + " m";
   s.x += (s.bahn - s.x) * Math.min(1, dt * 16);
-  s.sprung = Math.max(0, s.sprung - dt * (s.fall ? 4 : 1));
-  if (!s.sprung) s.fall = false;
   s.fx = s.fx.filter(f => (f.t += dt) < 0.55);
   if (s.frage) {
     s.frage.alter += dt; s.frage.z -= dt * TOR / s.frage.dauer;
@@ -105,23 +104,30 @@ function schritt(dt) {
     else if (s.naechste <= 0) { reihe(); s.naechste = 0.6 / tempo; }
   }
   s.belegt = s.belegt.map(v => v - dt * tempo);
-  const ef = s.ebene * HOCH + sprungH();
-  let boden = 0;
+  let stuetz = 0;
   for (const d of s.dinge) {
     d.z -= dt * tempo;
     if (d.bahn !== s.bahn) continue;
     if (d.art === "zug") {
-      if (d.rampe && d.z > 0 && d.z <= RAMPE) boden = Math.max(boden, 1 - d.z / RAMPE);
+      if (d.rampe && d.z > 0 && d.z <= RAMPE) stuetz = Math.max(stuetz, (1 - d.z / RAMPE) * HOCH);
       else if (d.z <= 0 && d.z + d.len > 0) {
-        if (ef < 0.8 * HOCH) { ende("Gegen den Zug gelaufen."); return; }
-        boden = 1;
+        if (s.y < 0.8 * HOCH) { ende("Gegen den Zug gelaufen."); return; }
+        stuetz = HOCH;
       }
     } else if (d.z <= 0.03 && d.z > -0.08 && !d.weg) {
-      if (d.art === "muenze") { if ((s.ebene > 0.5) === (d.h === 1)) { d.weg = true; sammeln(1); const q = punkt(d.bahn, d.z); s.fx.push({ x: q.x, y: q.y - (30 + (d.h || 0) * HOCH) * q.p, t: 0 }); } }
-      else if (ef < 45) { ende("Über die Hürde gestolpert."); return; }
+      if (d.art === "muenze") {
+        if ((s.y > 0.5 * HOCH) === (d.h === 1)) { d.weg = true; sammeln(1); const q = punkt(d.bahn, d.z); s.fx.push({ x: q.x, y: q.y - (30 + (d.h || 0) * HOCH) * q.p, t: 0 }); }
+      } else if (s.y < 45) { ende("Über die Hürde gestolpert."); return; }
     }
   }
-  s.ebene = boden >= s.ebene ? boden : Math.max(boden, s.ebene - dt * 4);
+  // Schwerkraft: weiches Fallen, kurzer Nachsprung nach dem Verlassen des Bodens
+  s.stuetz = stuetz;
+  s.vy -= (s.fall ? 5200 : G) * dt; s.y += s.vy * dt;
+  if (s.y <= stuetz && s.vy <= 0) { s.y = stuetz; s.vy = 0; s.boden = true; s.koy = 0.12; s.fall = false; }
+  else { s.boden = false; s.koy = Math.max(0, s.koy - dt); }
+  s.puffer = Math.max(0, s.puffer - dt);
+  if (s.puffer > 0 && (s.boden || s.koy > 0)) springen();
+  s.cam += (Math.min(s.y, HOCH) / HOCH * 50 - s.cam) * Math.min(1, dt * 6);
   s.dinge = s.dinge.filter(d => d.z + (d.len || 0) > -0.25 && !d.weg);
 }
 // Perspektive: z = 1 ist weit weg, z = 0 beim Läufer
@@ -206,7 +212,7 @@ function tor() {
   c.globalAlpha = 1;
 }
 function laeufer() {
-  const q = punkt(s.x, 0), basis = q.y - s.ebene * HOCH, y = basis - sprungH(), bein = Math.sin(s.zeit * 16) * 8 * (s.sprung > 0 ? 0.3 : 1);
+  const q = punkt(s.x, 0), basis = q.y - s.stuetz, y = q.y - s.y, bein = Math.sin(s.zeit * 16) * 8 * (s.boden ? 1 : 0.3);
   c.fillStyle = "#0004"; c.beginPath(); c.ellipse(q.x, basis, 22, 6, 0, 0, 7); c.fill();
   for (const i of [-1, 1]) { block(q.x + i * 9, y + i * bein / 2, 11, 26, "#e8b890", 5); block(q.x + i * 9, y + i * bein / 2, 13, 8, "#6b4a2f", 3); }
   block(q.x, y - 20, 36, 42, "#f4efe4", 10);
@@ -226,7 +232,7 @@ function funken() {
 }
 function zeichnen() {
   c.save();
-  if (s) c.translate(0, s.ebene * 50); // Kamera hebt sich mit dem Läufer
+  if (s) c.translate(0, s.cam); // Kamera hebt sich mit dem Läufer
   kulisse();
   if (!s) { c.restore(); return; }
   const mitte = d => Math.abs(d.bahn - 1), tief = d => d.art === "zug" ? d.z + d.len : d.z;
@@ -260,8 +266,8 @@ window.spielZeigen = () => {
 };
 function steuern(richtung) {
   if (!s || raf === null) return;
-  if (richtung === "hoch") { if (s.sprung <= 0.05) { s.sprung = SPD; s.fall = false; } }
-  else if (richtung === "runter") { if (s.sprung > 0) s.fall = true; }
+  if (richtung === "hoch") { if (s.boden || s.koy > 0) springen(); else s.puffer = 0.15; }
+  else if (richtung === "runter") { if (!s.boden) { s.fall = true; s.vy = Math.min(s.vy, -600); } }
   else s.bahn = Math.max(0, Math.min(2, s.bahn + (richtung === "links" ? -1 : 1)));
 }
 let a = null;
@@ -277,5 +283,18 @@ feld.addEventListener("pointermove", e => {
 document.addEventListener("keydown", e => { const r = { ArrowLeft: "links", ArrowRight: "rechts", ArrowUp: "hoch", ArrowDown: "runter" }[e.key]; if (r) steuern(r); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) spielPause(); });
 $("spielStart").onclick = start;
+function voll(an) {
+  const f = $("spielFeld"), ein = an ?? !f.classList.contains("voll");
+  f.classList.toggle("voll", ein);
+  try {
+    if (ein) { const r = (f.requestFullscreen || f.webkitRequestFullscreen)?.call(f); r?.catch?.(() => {}); }
+    else if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  } catch (e) {}
+  setTimeout(spielZeigen, 60);
+}
+$("spielVoll").onclick = () => voll();
+$("spielVoll").addEventListener("pointerdown", e => e.stopPropagation());
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("spielFeld").classList.contains("voll")) voll(false); });
+window.addEventListener("resize", () => { if (!$("ansichtSpiel").classList.contains("versteckt")) spielZeigen(); });
 $("tabSpiel").onclick = () => { ansicht("Spiel"); spielZeigen(); };
 })();
