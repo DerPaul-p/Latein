@@ -11,7 +11,7 @@ const speicher = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); }
 const zufall = a => a[Math.floor(Math.random() * a.length)];
 const mischen = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const G = 1500;
-function springen() { s.vy = Math.sqrt(2 * G * SPH); s.boden = false; s.koy = 0; s.puffer = 0; s.fall = false; }
+function springen() { s.rutsch = 0; s.nachRutsch = false; s.vy = Math.sqrt(2 * G * SPH); s.boden = false; s.koy = 0; s.puffer = 0; s.fall = false; }
 
 // Wortart aus der Schreibweise ableiten: N Substantiv, V Verb, A Adjektiv, S Sonstiges
 function art(p) {
@@ -35,7 +35,7 @@ function tafel(text, knopf) {
 }
 function frageWeg() { $("spielFrage").classList.add("versteckt"); }
 function neu() {
-  s = { bahn: 1, x: 1, dinge: [], y: 0, vy: 0, stuetz: 0, boden: true, koy: 0, puffer: 0, cam: 0, fall: false, fx: [], frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 9 + Math.random() * 4, frage: null, muenzen: 0, meter: 0 };
+  s = { bahn: 1, x: 1, dinge: [], y: 0, vy: 0, stuetz: 0, boden: true, koy: 0, puffer: 0, cam: 0, rutsch: 0, nachRutsch: false, fall: false, fx: [], frei: 1, belegt: [0, 0, 0], zeit: 0, naechste: 0.5, frageIn: 6 + Math.random() * 3, frage: null, muenzen: 0, meter: 0 };
   frageWeg(); hud();
 }
 // Die Spur s.frei bleibt ohne Zug, damit es immer einen Weg gibt.
@@ -49,14 +49,16 @@ function reihe() {
     if (rampe) for (let z = 0.1; z < len; z += 0.12) s.dinge.push({ art: "muenze", bahn, z: SPAWN + z, h: 1 });
     s.belegt[bahn] = len + 0.45;
   }
-  if (Math.random() < 0.4 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "huerde", bahn: s.frei, z: SPAWN });
+  const w = Math.random();
+  if (w < 0.25 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "huerde", bahn: s.frei, z: SPAWN });
+  else if (w < 0.5 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "balken", bahn: s.frei, z: SPAWN });
   else for (let i = 0; i < 3; i++) s.dinge.push({ art: "muenze", bahn: s.frei, z: SPAWN + i * 0.07, h: 0 });
   s.belegt[s.frei] = Math.max(s.belegt[s.frei], 0.3);
 }
 function frageStarten() {
   let l = wortliste();
   if (!l.length) l = alleWoerter();
-  if (!l.length) { s.frageIn = 10; return; }
+  if (!l.length) { s.frageIn = 6; return; }
   let r = Math.random() * l.reduce((a, p) => a + gewicht(p), 0);
   const wort = l.find(p => (r -= gewicht(p)) <= 0) || l[0], a = art(wort);
   const alle = alleWoerter().filter(p => p[1] !== wort[1]);
@@ -72,7 +74,7 @@ function werten(richtig) {
   const wort = s.frage.wort;
   richtig ? stat.r++ : stat.f++; speicher("lateinLaufStat", stat);
   s.frage = null; frageWeg();
-  s.frageIn = 9 + Math.random() * 4; s.naechste = 1;
+  s.frageIn = 6 + Math.random() * 3; s.naechste = 1;
   if (richtig) { sammeln(10); meldung("Richtig! +10 Münzen"); }
   else ende("Falsche Bahn.\n" + wort[0] + " = " + wort[1]);
 }
@@ -94,6 +96,7 @@ function schritt(dt) {
   s.meter += dt * tempo * 20;
   $("hudMeter").textContent = Math.floor(s.meter) + " m";
   s.x += (s.bahn - s.x) * Math.min(1, dt * 16);
+  s.rutsch = Math.max(0, s.rutsch - dt);
   s.fx = s.fx.filter(f => (f.t += dt) < 0.55);
   if (s.frage) {
     s.frage.alter += dt; s.frage.z -= dt * TOR / s.frage.dauer;
@@ -101,7 +104,7 @@ function schritt(dt) {
   } else {
     s.frageIn -= dt; s.naechste -= dt;
     if (s.frageIn <= 0) { if (!s.dinge.length) frageStarten(); }
-    else if (s.naechste <= 0) { reihe(); s.naechste = 0.6 / tempo; }
+    else if (s.naechste <= 0 && s.frageIn > 3.5) { reihe(); s.naechste = 0.6 / tempo; }
   }
   s.belegt = s.belegt.map(v => v - dt * tempo);
   let stuetz = 0;
@@ -117,13 +120,16 @@ function schritt(dt) {
     } else if (d.z <= 0.03 && d.z > -0.08 && !d.weg) {
       if (d.art === "muenze") {
         if ((s.y > 0.5 * HOCH) === (d.h === 1)) { d.weg = true; sammeln(1); const q = punkt(d.bahn, d.z); s.fx.push({ x: q.x, y: q.y - (30 + (d.h || 0) * HOCH) * q.p, t: 0 }); }
+      } else if (d.art === "balken") {
+        if (!(s.rutsch > 0)) { ende("Gegen die Stange gelaufen."); return; }
       } else if (s.y < 45) { ende("Über die Hürde gestolpert."); return; }
     }
   }
   // Schwerkraft: weiches Fallen, kurzer Nachsprung nach dem Verlassen des Bodens
   s.stuetz = stuetz;
   s.vy -= (s.fall ? 5200 : G) * dt; s.y += s.vy * dt;
-  if (s.y <= stuetz && s.vy <= 0) { s.y = stuetz; s.vy = 0; s.boden = true; s.koy = 0.12; s.fall = false; }
+  if (s.y <= stuetz && s.vy <= 0) {
+    if (!s.boden && s.nachRutsch) { s.rutsch = 0.75; s.nachRutsch = false; } s.y = stuetz; s.vy = 0; s.boden = true; s.koy = 0.12; s.fall = false; }
   else { s.boden = false; s.koy = Math.max(0, s.koy - dt); }
   s.puffer = Math.max(0, s.puffer - dt);
   if (s.puffer > 0 && (s.boden || s.koy > 0)) springen();
@@ -137,34 +143,60 @@ function punkt(bahn, z) {
 }
 function ecke(bahn, z, h) { const q = punkt(bahn, z); return [q.x, q.y - h * q.p]; }
 function flaeche(farbe, ...pkt) { c.fillStyle = farbe; c.beginPath(); pkt.forEach(p => c.lineTo(...p)); c.fill(); }
-function block(x, y, w, h, farbe, r = 4) { c.fillStyle = farbe; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, r); c.fill(); }
+function block(x, y, w, h, farbe, r = 4) { c.fillStyle = farbe; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, r); c.fill(); c.strokeStyle = "#0003"; c.lineWidth = 1; c.stroke(); }
 function kreis(x, y, r, farbe) { c.fillStyle = farbe; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
 const blende = z => Math.max(0, Math.min(1, (SPAWN - z) / 0.8));
 function kulisse() {
-  const hz = H * 0.3, himmel = c.createLinearGradient(0, 0, 0, hz);
-  himmel.addColorStop(0, "#4a90d9"); himmel.addColorStop(1, "#ffd9a0");
+  const hz = H * 0.3, t = s ? s.zeit : 0;
+  const himmel = c.createLinearGradient(0, -120, 0, hz);
+  himmel.addColorStop(0, "#2f6fc4"); himmel.addColorStop(0.7, "#8fc4ee"); himmel.addColorStop(1, "#ffe2b0");
   c.fillStyle = himmel; c.fillRect(0, -120, W, hz + 120);
-  kreis(W * 0.8, hz * 0.55, 22, "#fff3c4");
-  for (let i = 0; i < 9; i++) block(i * W / 8, hz, W / 10, 18 + (i * 37) % 40, "#b9856b", 2);
-  c.fillStyle = "#c9a875"; c.fillRect(0, hz, W, H - hz);
+  const sonne = c.createRadialGradient(W * 0.78, hz * 0.6, 4, W * 0.78, hz * 0.6, 80);
+  sonne.addColorStop(0, "#fffbe0"); sonne.addColorStop(0.25, "#fff1b0"); sonne.addColorStop(1, "#fff1b000");
+  c.fillStyle = sonne; c.fillRect(0, 0, W, hz);
+  for (let i = 0; i < 4; i++) {
+    const x = ((i * 130 + t * 6) % (W + 120)) - 60, y = 18 + (i * 29) % 50;
+    for (const [dx, r] of [[0, 14], [16, 18], [34, 13]]) kreis(x + dx, y, r, "#ffffffcc");
+  }
+  for (let i = 0; i < 12; i++) block(i * W / 10, hz, W / 12, 14 + (i * 53) % 34, "#a89bb4", 2);
+  for (let i = 0; i < 9; i++) { const hh = 18 + (i * 37) % 40; block(i * W / 8 + 8, hz, W / 10, hh, "#c9876b", 2); block(i * W / 8 + 8, hz - hh, W / 10 + 4, 4, "#a8503a", 1); }
+  const boden = c.createLinearGradient(0, hz, 0, H);
+  boden.addColorStop(0, "#dcc496"); boden.addColorStop(1, "#b09462");
+  c.fillStyle = boden; c.fillRect(0, hz, W, H - hz);
+  const dunst = c.createLinearGradient(0, hz - 30, 0, hz + 50);
+  dunst.addColorStop(0, "#ffe2b000"); dunst.addColorStop(0.5, "#ffe2b0bb"); dunst.addColorStop(1, "#ffe2b000");
+  c.fillStyle = dunst; c.fillRect(0, hz - 30, W, 80);
   const lauf = s ? (s.meter / 20) % 0.2 : 0;
   for (let b = 0; b < 3; b++) {
-    flaeche("#8d7c66", ecke(b - 0.42, 3, 0), ecke(b + 0.42, 3, 0), ecke(b + 0.42, -0.25, 0), ecke(b - 0.42, -0.25, 0));
+    flaeche("#7d6e5a", ecke(b - 0.42, 3, 0), ecke(b + 0.42, 3, 0), ecke(b + 0.42, -0.25, 0), ecke(b - 0.42, -0.25, 0));
     for (let z = 2.8 - lauf; z > -0.25; z -= 0.2) flaeche("#5d4a36", ecke(b - 0.36, z, 0), ecke(b + 0.36, z, 0), ecke(b + 0.36, z - 0.05, 0), ecke(b - 0.36, z - 0.05, 0));
-    for (const r of [-0.22, 0.22]) flaeche("#e8e8ee", ecke(b + r - 0.02, 3, 2), ecke(b + r + 0.02, 3, 2), ecke(b + r + 0.02, -0.25, 2), ecke(b + r - 0.02, -0.25, 2));
+    for (const r of [-0.22, 0.22]) flaeche("#f0f0f6", ecke(b + r - 0.02, 3, 2), ecke(b + r + 0.02, 3, 2), ecke(b + r + 0.02, -0.25, 2), ecke(b + r - 0.02, -0.25, 2));
   }
   for (let z = 2.7 - (s ? (s.meter / 20) % 0.45 : 0); z > -0.2; z -= 0.45) for (const b of [-0.95, 2.95]) {
     const q = punkt(b, z); c.globalAlpha = blende(z);
-    block(q.x, q.y, 26 * q.p, 170 * q.p, "#f1e8d8"); block(q.x, q.y - 170 * q.p, 44 * q.p, 14 * q.p, "#d8cbb2");
+    block(q.x, q.y, 26 * q.p, 170 * q.p, "#f1e8d8"); block(q.x - 5 * q.p, q.y, 5 * q.p, 170 * q.p, "#d8cbb2", 0);
+    block(q.x, q.y - 170 * q.p, 44 * q.p, 14 * q.p, "#d8cbb2"); block(q.x, q.y, 40 * q.p, 12 * q.p, "#d8cbb2");
   }
   c.globalAlpha = 1;
+}
+function balken(d) {
+  const l = d.bahn - 0.42, r = d.bahn + 0.42, z = d.z;
+  flaeche("#0003", ecke(l, z, 0), ecke(r, z, 0), ecke(r, z - 0.05, 0), ecke(l, z - 0.05, 0));
+  c.strokeStyle = "#4a4a52"; c.lineCap = "butt"; c.lineWidth = 7 * punkt(0, z).p + 2;
+  for (const x of [l, r]) { c.beginPath(); c.moveTo(...ecke(x, z, 0)); c.lineTo(...ecke(x, z, 125)); c.stroke(); }
+  for (let i = 0; i < 8; i++) {
+    const a = l + (r - l) * i / 8, b = l + (r - l) * (i + 1) / 8;
+    flaeche(i % 2 ? "#ffffff" : "#e0342b", ecke(a, z, 58), ecke(b, z, 58), ecke(b, z, 122), ecke(a, z, 122));
+  }
 }
 function zug(d) {
   const v = Math.max(d.z, -0.25), h = d.z + d.len, l = d.bahn - 0.4, r = d.bahn + 0.4;
   const [front, seite, dach] = [["#d64541", "#9e2f2c", "#ee7b6f"], ["#2f7fc1", "#1f5785", "#69aee3"], ["#3f9b63", "#2b6b44", "#72c492"]][d.farbe];
+  flaeche("#0003", ecke(l - 0.06, h, 0), ecke(r + 0.06, h, 0), ecke(r + 0.06, v, 0), ecke(l - 0.06, v, 0));
   if (d.bahn !== 1) {
     const k = d.bahn === 0 ? r : l;
     flaeche(seite, ecke(k, h, 0), ecke(k, h, HOCH), ecke(k, v, HOCH), ecke(k, v, 0));
+    flaeche("#ffffff35", ecke(k, h, 28), ecke(k, h, 40), ecke(k, v, 40), ecke(k, v, 28));
     for (let z = d.z + 0.1; z < h - 0.12; z += 0.2) { // Fenster fest am Zug
       if (z + 0.11 < -0.25) continue;
       const a = Math.max(z, -0.25);
@@ -174,6 +206,8 @@ function zug(d) {
   flaeche(dach, ecke(l, h, HOCH), ecke(r, h, HOCH), ecke(r, v, HOCH), ecke(l, v, HOCH));
   const q = punkt(d.bahn, d.z), w = W * 0.248 * q.p;
   block(q.x, q.y, w, HOCH * q.p, front, 8 * q.p);
+  block(q.x, q.y - 20 * q.p, w, 12 * q.p, "#ffffff66", 0);
+  block(q.x, q.y - 128 * q.p, w * 0.9, 10 * q.p, "#00000033", 3 * q.p);
   block(q.x, q.y - 85 * q.p, w * 0.75, 50 * q.p, "#cfe8f5", 6 * q.p);
   for (const x of [-0.3, 0.3]) kreis(q.x + x * w, q.y - 30 * q.p, 7 * q.p, "#ffe9a0");
   if (d.rampe && d.z > -0.25) {
@@ -214,11 +248,15 @@ function tor() {
 function laeufer() {
   const q = punkt(s.x, 0), basis = q.y - s.stuetz, y = q.y - s.y, bein = Math.sin(s.zeit * 16) * 8 * (s.boden ? 1 : 0.3);
   c.fillStyle = "#0004"; c.beginPath(); c.ellipse(q.x, basis, 22, 6, 0, 0, 7); c.fill();
+  c.save();
+  if (s.rutsch > 0) { c.translate(q.x, y); c.scale(1.25, 0.5); c.translate(-q.x, -y); }
   for (const i of [-1, 1]) { block(q.x + i * 9, y + i * bein / 2, 11, 26, "#e8b890", 5); block(q.x + i * 9, y + i * bein / 2, 13, 8, "#6b4a2f", 3); }
   block(q.x, y - 20, 36, 42, "#f4efe4", 10);
   flaeche("#b32626", [q.x - 16, y - 58], [q.x + 16, y - 58], [q.x + 24 + bein / 2, y - 18], [q.x - 24 + bein / 2, y - 18]);
-  kreis(q.x, y - 75, 15, "#e8b890"); kreis(q.x, y - 78, 13, "#5a3a22");
+  for (const i of [-1, 1]) block(q.x + i * 22, y - 30 - i * bein / 2.5, 8, 24, "#e8b890", 4);
+  kreis(q.x, y - 75, 15, "#e8b890"); kreis(q.x, y - 79, 13, "#5a3a22");
   c.strokeStyle = "#6fae3c"; c.lineWidth = 4; c.beginPath(); c.arc(q.x, y - 77, 13, 3.4, 6); c.stroke();
+  c.restore();
 }
 function funken() {
   for (const f of s.fx) {
@@ -236,16 +274,19 @@ function zeichnen() {
   kulisse();
   if (!s) { c.restore(); return; }
   const mitte = d => Math.abs(d.bahn - 1), tief = d => d.art === "zug" ? d.z + d.len : d.z;
-  for (const d of [...s.dinge].sort((a, b) => tief(b) - tief(a) || mitte(b) - mitte(a))) {
+  for (const d of [...s.dinge].sort((a, b) => mitte(b) - mitte(a) || tief(b) - tief(a))) {
     c.globalAlpha = blende(d.z);
     if (d.art === "zug") zug(d);
     else if (d.art === "muenze") muenze(d);
+    else if (d.art === "balken") balken(d);
     else { const q = punkt(d.bahn, d.z), w = W * 0.24 * q.p; block(q.x, q.y, w, 36 * q.p, "#fff"); block(q.x + w * 0.2, q.y, w * 0.25, 36 * q.p, "#c0392b", 1); block(q.x - w * 0.3, q.y, w * 0.25, 36 * q.p, "#c0392b", 1); }
   }
   c.globalAlpha = 1;
   if (s.frage) tor();
   laeufer(); funken();
   c.restore();
+  const v = c.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, H * 0.85);
+  v.addColorStop(0, "#00000000"); v.addColorStop(1, "#00000055"); c.fillStyle = v; c.fillRect(0, 0, W, H);
 }
 function lauf(t) {
   const dt = Math.min(0.05, (t - letzte) / 1000 || 0); letzte = t;
@@ -267,7 +308,7 @@ window.spielZeigen = () => {
 function steuern(richtung) {
   if (!s || raf === null) return;
   if (richtung === "hoch") { if (s.boden || s.koy > 0) springen(); else s.puffer = 0.15; }
-  else if (richtung === "runter") { if (!s.boden) { s.fall = true; s.vy = Math.min(s.vy, -600); } }
+  else if (richtung === "runter") { if (s.boden) s.rutsch = 0.75; else { s.fall = true; s.nachRutsch = true; s.vy = Math.min(s.vy, -600); } }
   else s.bahn = Math.max(0, Math.min(2, s.bahn + (richtung === "links" ? -1 : 1)));
 }
 let a = null;
