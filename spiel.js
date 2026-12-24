@@ -50,8 +50,13 @@ function reihe() {
     s.belegt[bahn] = len + 0.45;
   }
   const w = Math.random();
-  if (w < 0.25 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "huerde", bahn: s.frei, z: SPAWN });
-  else if (w < 0.5 && s.belegt[s.frei] <= 0) s.dinge.push({ art: "balken", bahn: s.frei, z: SPAWN });
+  if (w < 0.5 && s.belegt[s.frei] <= 0) {
+    // 1 niedrige Mauer (springen oder rutschen), 2 hohe Mauer unten zu (nur springen), 3 Stange oben zu (nur rutschen)
+    const typ = zufall(["huerde", "huerde", "balken", "balken", "tor"]);
+    s.dinge.push({ art: typ, bahn: s.frei, z: SPAWN });
+    // Münzenspur als Köder vor der Barriere
+    if (Math.random() < 0.5) for (let i = 1; i <= 3; i++) s.dinge.push({ art: "muenze", bahn: s.frei, z: SPAWN + i * 0.09, h: 0 });
+  }
   else for (let i = 0; i < 3; i++) s.dinge.push({ art: "muenze", bahn: s.frei, z: SPAWN + i * 0.07, h: 0 });
   s.belegt[s.frei] = Math.max(s.belegt[s.frei], 0.3);
 }
@@ -92,10 +97,10 @@ function ende(text) {
 }
 function schritt(dt) {
   s.zeit += dt;
-  const tempo = Math.min(1.05, 0.6 + s.zeit / 240);
+  const tempo = Math.min(1.6, 0.65 + s.zeit / 150);
   s.meter += dt * tempo * 20;
   $("hudMeter").textContent = Math.floor(s.meter) + " m";
-  s.x += (s.bahn - s.x) * Math.min(1, dt * 16);
+  s.x += (s.bahn - s.x) * Math.min(1, dt * 22);
   s.rutsch = Math.max(0, s.rutsch - dt);
   s.fx = s.fx.filter(f => (f.t += dt) < 0.55);
   if (s.frage) {
@@ -122,14 +127,16 @@ function schritt(dt) {
         if ((s.y > 0.5 * HOCH) === (d.h === 1)) { d.weg = true; sammeln(1); const q = punkt(d.bahn, d.z); s.fx.push({ x: q.x, y: q.y - (30 + (d.h || 0) * HOCH) * q.p, t: 0 }); }
       } else if (d.art === "balken") {
         if (!(s.rutsch > 0)) { ende("Gegen die Stange gelaufen."); return; }
-      } else if (s.y < 45) { ende("Über die Hürde gestolpert."); return; }
+      } else if (d.art === "tor") {
+        if (s.y < 60) { ende("Gegen das Tor gelaufen."); return; }
+      } else if (s.y < 45 && !(s.rutsch > 0)) { ende("Über die Hürde gestolpert."); return; }
     }
   }
   // Schwerkraft: weiches Fallen, kurzer Nachsprung nach dem Verlassen des Bodens
   s.stuetz = stuetz;
   s.vy -= (s.fall ? 5200 : G) * dt; s.y += s.vy * dt;
   if (s.y <= stuetz && s.vy <= 0) {
-    if (!s.boden && s.nachRutsch) { s.rutsch = 0.75; s.nachRutsch = false; } s.y = stuetz; s.vy = 0; s.boden = true; s.koy = 0.12; s.fall = false; }
+    if (!s.boden && s.nachRutsch) { s.rutsch = 0.6; s.nachRutsch = false; } s.y = stuetz; s.vy = 0; s.boden = true; s.koy = 0.15; s.fall = false; }
   else { s.boden = false; s.koy = Math.max(0, s.koy - dt); }
   s.puffer = Math.max(0, s.puffer - dt);
   if (s.puffer > 0 && (s.boden || s.koy > 0)) springen();
@@ -178,6 +185,13 @@ function kulisse() {
     block(q.x, q.y - 170 * q.p, 44 * q.p, 14 * q.p, "#d8cbb2"); block(q.x, q.y, 40 * q.p, 12 * q.p, "#d8cbb2");
   }
   c.globalAlpha = 1;
+}
+function hohesTor(d) {
+  const l = d.bahn - 0.42, r = d.bahn + 0.42, z = d.z, hh = 95;
+  flaeche("#0003", ecke(l, z, 0), ecke(r, z, 0), ecke(r, z - 0.05, 0), ecke(l, z - 0.05, 0));
+  flaeche("#d8cbb2", ecke(l, z, 0), ecke(r, z, 0), ecke(r, z, hh), ecke(l, z, hh));
+  for (let i = 0; i < 7; i++) { const a = l + (r - l) * i / 7; flaeche(i % 2 ? "#c9ba9c" : "#e6dcc6", ecke(a, z, 0), ecke(a + (r - l) / 7, z, 0), ecke(a + (r - l) / 7, z, hh), ecke(a, z, hh)); }
+  flaeche("#b32626", ecke(l - 0.03, z, hh), ecke(r + 0.03, z, hh), ecke(r + 0.03, z, hh + 14), ecke(l - 0.03, z, hh + 14));
 }
 function balken(d) {
   const l = d.bahn - 0.42, r = d.bahn + 0.42, z = d.z;
@@ -279,6 +293,7 @@ function zeichnen() {
     if (d.art === "zug") zug(d);
     else if (d.art === "muenze") muenze(d);
     else if (d.art === "balken") balken(d);
+    else if (d.art === "tor") hohesTor(d);
     else { const q = punkt(d.bahn, d.z), w = W * 0.24 * q.p; block(q.x, q.y, w, 36 * q.p, "#fff"); block(q.x + w * 0.2, q.y, w * 0.25, 36 * q.p, "#c0392b", 1); block(q.x - w * 0.3, q.y, w * 0.25, 36 * q.p, "#c0392b", 1); }
   }
   c.globalAlpha = 1;
@@ -308,7 +323,7 @@ window.spielZeigen = () => {
 function steuern(richtung) {
   if (!s || raf === null) return;
   if (richtung === "hoch") { if (s.boden || s.koy > 0) springen(); else s.puffer = 0.15; }
-  else if (richtung === "runter") { if (s.boden) s.rutsch = 0.75; else { s.fall = true; s.nachRutsch = true; s.vy = Math.min(s.vy, -600); } }
+  else if (richtung === "runter") { if (s.boden) s.rutsch = 0.6; else { s.fall = true; s.nachRutsch = true; s.vy = Math.min(s.vy, -600); } }
   else s.bahn = Math.max(0, Math.min(2, s.bahn + (richtung === "links" ? -1 : 1)));
 }
 let a = null;
